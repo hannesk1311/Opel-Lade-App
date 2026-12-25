@@ -195,6 +195,8 @@ def nach_status(alt: Zustand, status: Fahrzeugstatus, tageslimit: int, jetzt: da
     # Ab hier lädt das Auto.
     soll_stoppen = neu.stopp_auftrag or (limit < 100 and status.ladestand >= limit)
     wird_geprueft = neu.letzter_stopp is not None and timedelta(0) <= jetzt - neu.letzter_stopp < PRUEFPAUSE
+    if neu.stopp == OFFEN and not soll_stoppen and not wird_geprueft:
+        neu.versuche = 0  # Limit wurde inzwischen erhöht, der alte Stopp ist erledigt.
     if neu.stopp == OFFEN and soll_stoppen and not wird_geprueft:
         if neu.versuche < MAX_STOPP_VERSUCHE:
             neu.versuche += 1

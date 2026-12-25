@@ -111,6 +111,16 @@ def test_neues_ziel_greift_nach_bestaetigtem_stopp_wieder():
     assert f.stopps == 2 and f.titel == ["Laden gestoppt"] * 2
 
 
+def test_hoeheres_ziel_waehrend_ein_stopp_geprueft_wird():
+    f = Fahrt()
+    f.abruf(80)
+    f.zustand, _ = setze_ziel(f.zustand, 100, None)
+    f.abruf(81)  # Der Stopp hat nicht gewirkt und ist jetzt auch nicht mehr gewollt.
+    assert f.stopps == 1 and f.zustand.versuche == 0
+    auftrag(f, stopp_von_hand(f.zustand, f.jetzt))
+    assert f.stopps == 2
+
+
 def test_warnung_wenn_die_zielzeit_nicht_reicht_nur_einmal():
     f = Fahrt()
     f.zustand, _ = setze_ziel(f.zustand, 90, MITTWOCH + timedelta(hours=1))

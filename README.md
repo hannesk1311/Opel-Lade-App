@@ -85,8 +85,8 @@ nicht verwenden, das wäre öffentlich. Ausschalten: `tailscale serve reset`.
 
 ### 5. Android-App und Widget (ab Android 10)
 
-1. `android\ladestopp.apk` aufs Handy übertragen und öffnen. Android fragt, ob die Quelle Apps
-   installieren darf.
+1. Auf dem Handy [ladestopp.apk](https://github.com/hannesk1311/Opel-Lade-App/raw/main/android/ladestopp.apk)
+   laden und öffnen. Android fragt, ob die Quelle Apps installieren darf.
 2. App öffnen und die Adresse aus Schritt 4 eingeben, zum Beispiel `mein-pc.beispiel.ts.net`.
 3. Lange auf den Startbildschirm tippen, "Widgets", "Ladestopp".
 
