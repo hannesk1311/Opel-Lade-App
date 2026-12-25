@@ -1,0 +1,19 @@
+# FIN und ntfy-Topic gehören NICHT hierher, sondern in .env
+
+[abfrage]
+intervall_minuten = 5        # kleinster erlaubter Wert: 5
+
+[limits]                     # Ladelimit in Prozent, 100 = nie stoppen
+standard = 80
+freitag = 100
+# In der App geänderte Limits gehen vor (app-limits.json).
+# Weitere Tage bei Bedarf: montag, dienstag, mittwoch, donnerstag, samstag, sonntag
+
+[psacc]
+basis_url = "http://localhost:5000"
+
+[ntfy]
+server = "https://ntfy.sh"
+
+[app]
+port = 8765                  # nur auf diesem PC erreichbar, vom Handy über Tailscale

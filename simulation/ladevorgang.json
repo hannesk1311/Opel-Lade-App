@@ -1,0 +1,19 @@
+{
+  "schritte": [
+    {"jetzt": "2026-01-07T10:00:00+01:00", "antwort": {"energy": [{"type": "Electric", "level": 78, "updated_at": "2026-01-07 08:58:00+00:00", "charging": {"plugged": true, "status": "InProgress"}}]}},
+    {"jetzt": "2026-01-07T10:25:00+01:00", "antwort": {"energy": [{"type": "Electric", "level": 78, "updated_at": "2026-01-07 08:58:00+00:00", "charging": {"plugged": true, "status": "InProgress"}}]}},
+    {"jetzt": "2026-01-07T10:30:00+01:00", "antwort": {"energy": [{"type": "Electric", "level": 80, "updated_at": "2026-01-07 09:29:00+00:00", "charging": {"plugged": true, "status": "InProgress"}}]}},
+    {"jetzt": "2026-01-07T10:35:00+01:00", "antwort": {"energy": [{"type": "Electric", "level": 81, "updated_at": "2026-01-07 09:34:00+00:00", "charging": {"plugged": true, "status": "Stopped"}}]}},
+    {"jetzt": "2026-01-07T11:00:00+01:00", "antwort": {"energy": [{"type": "Electric", "level": 82, "updated_at": "2026-01-07 09:59:00+00:00", "charging": {"plugged": true, "status": "InProgress"}}]}},
+    {"jetzt": "2026-01-07T16:00:00+01:00", "antwort": {"energy": [{"type": "Electric", "level": 88, "updated_at": "2026-01-07 14:59:00+00:00", "charging": {"plugged": false, "status": "Disconnected"}}]}},
+    {"jetzt": "2026-01-08T09:00:00+01:00", "antwort": {"energy": [{"type": "Electric", "level": 80, "updated_at": "2026-01-08 07:59:00+00:00", "charging": {"plugged": true, "status": "InProgress"}}]}},
+    {"jetzt": "2026-01-08T09:05:00+01:00", "antwort": {"energy": [{"type": "Electric", "level": 81, "updated_at": "2026-01-08 08:04:00+00:00", "charging": {"plugged": true, "status": "InProgress"}}]}},
+    {"jetzt": "2026-01-08T09:10:00+01:00", "antwort": {"energy": [{"type": "Electric", "level": 81, "updated_at": "2026-01-08 08:09:00+00:00", "charging": {"plugged": true, "status": "InProgress"}}]}},
+    {"jetzt": "2026-01-08T09:15:00+01:00", "antwort": {"energy": [{"type": "Electric", "level": 82, "updated_at": "2026-01-08 08:14:00+00:00", "charging": {"plugged": true, "status": "InProgress"}}]}},
+    {"jetzt": "2026-01-08T16:00:00+01:00", "antwort": {"energy": [{"type": "Electric", "level": 95, "updated_at": "2026-01-08 14:59:00+00:00", "charging": {"plugged": false, "status": "Disconnected"}}]}},
+    {"jetzt": "2026-01-09T09:00:00+01:00", "antwort": {"energy": [{"type": "Electric", "level": 90, "updated_at": "2026-01-09 07:59:00+00:00", "charging": {"plugged": true, "status": "InProgress"}}]}},
+    {"jetzt": "2026-01-09T09:05:00+01:00", "fehler": "PSA Car Controller ist nicht erreichbar."},
+    {"jetzt": "2026-01-09T09:10:00+01:00", "antwort": {"energy": [{"type": "Electric", "charging": {"plugged": true, "status": "InProgress"}}]}},
+    {"jetzt": "2026-01-09T09:15:00+01:00", "fehler": "PSA Car Controller meldet HTTP 500."}
+  ]
+}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="grund">#0F2A33</color>
+    <color name="flaeche">#193B46</color>
+    <color name="tinte">#EAF2F4</color>
+    <color name="leise">#A5BEC6</color>
+    <color name="petrol">#3FA7BD</color>
+    <color name="leer">#28505D</color>
+    <bool name="hell">false</bool>
+</resources>

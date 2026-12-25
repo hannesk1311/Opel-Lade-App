@@ -1,0 +1,178 @@
+# Corsa-e Ladestopp
+
+Stoppt das Laden des Opel Corsa-e bei einem Limit (Standard 80 %, Freitag 100 %) und meldet es aufs
+Handy. Das Programm läuft auf dem PC und wird über die Android-App mit Widget bedient. Opel-Login und
+Fernbefehle übernimmt [PSA Car Controller](https://github.com/flobz/psa_car_controller).
+
+## Vor dem ersten echten Einsatz lesen
+
+- **"Stopp" heißt zeitversetztes Laden.** PSA Car Controller stellt das Auto auf Laden zur
+  einprogrammierten Uhrzeit um. Bleibt es eingesteckt, kann es dann von selbst weiterladen, und das
+  Programm stoppt nicht noch einmal. Stelle die Uhrzeit im Auto deshalb auf eine Zeit, zu der du
+  nicht mehr an der Säule stehst, zum Beispiel nachts.
+- **Eine Ladezeit muss im Auto eingestellt sein.** Fehlt sie, scheitert der Stopp-Befehl
+  voraussichtlich mit HTTP 500.
+- **Nur eine Ladesteuerung.** Starte PSA Car Controller ohne `-c` (`--charge-control`).
+- **Der PC muss laufen und wach sein**, solange das Auto lädt.
+
+## Einrichtung auf dem PC
+
+### 1. Ausprobieren ohne Auto
+
+```powershell
+D:\corsa-ladestopp\start.cmd --demo
+```
+
+Im Browser `http://localhost:8765` öffnen. Das Auto ist erfunden, 5 Sekunden sind 5 Minuten.
+
+### 2. PSA Car Controller
+
+```powershell
+py -m venv D:\psacc\.venv
+```
+```powershell
+D:\psacc\.venv\Scripts\pip install psa-car-controller
+```
+```powershell
+cd D:\psacc; .venv\Scripts\psa-car-controller --web-conf
+```
+
+Unter `http://localhost:5000` mit dem Opel-Konto anmelden. Nötig sind der SMS-Code und die
+vierstellige PIN der Opel-App, siehe
+[Anleitung](https://github.com/flobz/psa_car_controller/blob/master/docs/Install.md).
+
+Port 5000 nie nach außen freigeben: Er hat keinen Zugriffsschutz und kann auch Türen und Hupe bedienen.
+
+### 3. Ladestopp
+
+`.env.example` nach `.env` kopieren, FIN und ntfy-Topic eintragen. Wer das Topic kennt, kann die
+Meldungen mitlesen, also ein zufälliges verwenden und in der ntfy-App auf dem Handy abonnieren:
+
+```powershell
+py -c "import secrets; print(secrets.token_hex(16))"
+```
+
+Erst ohne Befehle und Meldungen testen, dann richtig starten:
+
+```powershell
+D:\corsa-ladestopp\start.cmd --dry-run
+```
+```powershell
+D:\corsa-ladestopp\start.cmd
+```
+
+Der Dry-Run zeigt über dem Limit nach drei Versuchen "Ladestopp fehlgeschlagen", weil er keinen Stopp
+sendet. Nicht mehrmals kurz hintereinander starten, sonst wird öfter als alle 5 Minuten abgefragt.
+
+### 4. Tailscale
+
+[Tailscale](https://tailscale.com/download) auf PC und Handy installieren und mit demselben Konto
+anmelden. Dann auf dem PC:
+
+```powershell
+tailscale serve --bg 8765
+```
+
+Beim ersten Mal führt ein Link zum Einschalten von HTTPS. Dabei wird der Name des PCs in einem
+öffentlichen Zertifikatsverzeichnis sichtbar. Die Adresse für die App zeigt:
+
+```powershell
+tailscale serve status
+```
+
+Die Freigabe gilt nur für deine eigenen Tailscale-Geräte und übersteht Neustarts. `tailscale funnel`
+nicht verwenden, das wäre öffentlich. Ausschalten: `tailscale serve reset`.
+
+### 5. Android-App und Widget (ab Android 10)
+
+1. `android\ladestopp.apk` aufs Handy übertragen und öffnen. Android fragt, ob die Quelle Apps
+   installieren darf.
+2. App öffnen und die Adresse aus Schritt 4 eingeben, zum Beispiel `mein-pc.beispiel.ts.net`.
+3. Lange auf den Startbildschirm tippen, "Widgets", "Ladestopp".
+
+Das Widget lädt etwa alle 15 Minuten neu, beim Energiesparen seltener, und sofort über den Pfeil. Die
+Uhrzeit darin ist die der Messung im Auto. Tippen öffnet die App.
+
+### 6. Autostart
+
+`Win + R`, `shell:startup` eingeben und dort Verknüpfungen zu `start.cmd` und zu
+`D:\psacc\.venv\Scripts\psa-car-controller.exe` ablegen (bei der zweiten "Ausführen in": `D:\psacc`).
+
+## Bedienung
+
+- **Limit je Wochentag:** gilt dauerhaft und geht vor `config.toml` (gespeichert in `app-limits.json`).
+- **Laden auf / Fertig bis:** gilt nur für diesen oder den nächsten Ladevorgang. Das Auto lädt immer
+  sofort. Die App schätzt aus dem bisherigen Verlauf, wann es fertig ist, und meldet einmal, wenn die
+  Zielzeit nicht reicht. Nahe 100 % lädt das Auto meist langsamer, dann wird es später.
+- **Heute voll laden:** dasselbe mit 100 %.
+- **Laden jetzt stoppen:** sofort und unabhängig vom Limit, höchstens 3 Versuche.
+- Das Programm kann Laden nur stoppen, nicht starten. Nach einem Stopp startest du selbst neu.
+
+## Verhalten im Detail
+
+- Das Auto wird höchstens alle 5 Minuten abgefragt, egal wie oft App oder Widget geöffnet werden.
+- Ein Ladevorgang endet, wenn das Auto als abgesteckt gemeldet wird. Bis dahin kommt jede Meldung nur
+  einmal, und nach einem bestätigten oder dreimal gescheiterten Stopp folgt kein weiterer. Eine neue
+  Vorgabe oder "Laden jetzt stoppen" in der App hebt das auf.
+- Steckst du das Auto schon über dem Limit an, wird sofort gestoppt.
+- Wird das Auto abgesteckt, bevor der Stopp bestätigt ist, entfällt die Meldung "umparken".
+- Ist ntfy nicht erreichbar, wird die Meldung beim nächsten Abruf erneut versucht. Die Meldung über
+  fehlgeschlagene Abrufe entfällt, wenn der Abruf inzwischen wieder klappt.
+- Fehlt ein Pflichtfeld in der Antwort, zählt das als fehlgeschlagener Abruf. Das Log nennt das Feld.
+- `zustand.json` merkt sich den Ladevorgang über Neustarts hinweg. FIN und Topic stehen nicht darin.
+- Grenze: Startest du das Laden neu, bevor ein Abruf den Stopp bestätigt hat, sieht das wie ein
+  gescheiterter Stopp aus, und es wird noch einmal gestoppt. Warte die Meldung "Laden gestoppt" ab.
+- Grenze: Wird das Abstecken nie gesehen (kürzer als 5 Minuten oder PC so lange aus), gilt der alte
+  Ladevorgang weiter. Dann das Programm beenden, `zustand.json` löschen und neu starten.
+
+## Entwicklung
+
+Auf einem anderen Rechner oder nach einem Umzug des Ordners (Python 3.11 oder neuer) `.venv` neu anlegen:
+
+```powershell
+py -m venv .venv
+```
+```powershell
+.venv\Scripts\pip install -r requirements-dev.txt
+```
+
+Tests (ohne Auto und Internet) und simulierter Ablauf in Textform:
+
+```powershell
+.venv\Scripts\python -m pytest
+```
+```powershell
+.venv\Scripts\python -m ladestopp --dry-run --simulation simulation\ladevorgang.json
+```
+
+`python android\baue.py` baut die App mit den Werkzeugen in `D:\android-werkzeuge`. Für ein Update
+`versionCode` in `AndroidManifest.xml` erhöhen. `android\schluessel.p12` und
+`schluessel-passwort.txt` sichern und nicht weitergeben: Nur damit nimmt das Handy Updates an.
+
+## Später: Raspberry Pi
+
+Ordner ohne `.venv` nach `/home/pi/corsa-ladestopp` kopieren, dort `python3 -m venv .venv` und
+`.venv/bin/pip install -r requirements.txt` ausführen. PSA Car Controller und Tailscale ebenfalls
+einrichten, `timedatectl` sollte `Europe/Berlin` zeigen. Autostart per systemd:
+
+```bash
+sudo tee /etc/systemd/system/ladestopp.service > /dev/null <<'EOF'
+[Unit]
+Description=Corsa-e Ladestopp
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/corsa-ladestopp
+ExecStart=/home/pi/corsa-ladestopp/.venv/bin/python -m ladestopp
+Restart=on-failure
+RestartSec=300
+RestartPreventExitStatus=2
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl enable --now ladestopp
+```

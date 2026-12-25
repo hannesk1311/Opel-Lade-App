@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ladestopp</title>
+<meta name="theme-color" content="#dfe8ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f2a33" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<main>
+  <p id="hinweis" class="hinweis" role="status" hidden></p>
+
+  <section class="akku" aria-label="Ladestand">
+    <div class="saeule" aria-hidden="true">
+      <div id="fuellung" class="fuellung"></div>
+    </div>
+    <div class="werte">
+      <div id="marke" class="marke">
+        <strong id="marke-limit"></strong>
+        <span id="marke-zeit"></span>
+      </div>
+      <div class="stand">
+        <div id="level" class="level">–</div>
+        <div id="zustand" class="zustand">Noch kein Status</div>
+        <div id="alter" class="leise"></div>
+      </div>
+    </div>
+  </section>
+
+  <button id="stoppen" class="haupt" disabled>Laden jetzt stoppen</button>
+
+  <section>
+    <h2 id="ziel-titel">Dieser Ladevorgang</h2>
+    <p id="ziel-text" class="ziel-text" hidden></p>
+    <form id="ziel-form">
+      <label>Laden auf
+        <select id="ziel-prozent"></select>
+      </label>
+      <label>Fertig bis
+        <input id="ziel-zeit" type="time">
+      </label>
+      <button>Übernehmen</button>
+    </form>
+    <div class="knoepfe">
+      <button id="voll" type="button">Heute voll laden</button>
+      <button id="ziel-loeschen" type="button" hidden>Vorgabe löschen</button>
+    </div>
+    <p class="leise">Das Auto lädt immer sofort. Reicht die Zeit nicht, bekommst du eine Nachricht.</p>
+  </section>
+
+  <section>
+    <h2>Limit je Wochentag</h2>
+    <div id="tage" class="tage"></div>
+    <p class="leise">Bei 100 % wird nicht gestoppt.</p>
+  </section>
+
+  <section>
+    <h2>Letzte Meldungen</h2>
+    <ul id="verlauf"></ul>
+  </section>
+</main>
+
+<dialog id="frage">
+  <p>Laden jetzt stoppen? Neu starten kannst du es danach nur selbst am Auto oder in der Opel-App.</p>
+  <form method="dialog">
+    <button value="nein">Weiterladen</button>
+    <button value="ja" class="haupt">Stoppen</button>
+  </form>
+</dialog>
+<script src="/app.js"></script>
+</body>
+</html>

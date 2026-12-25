@@ -1,0 +1,9 @@
+.env
+zustand.json
+app-limits.json
+*.neu
+.venv/
+__pycache__/
+.pytest_cache/
+android/schluessel.p12
+android/schluessel-passwort.txt

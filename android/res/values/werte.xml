@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ladestopp</string>
+    <string name="widget_name">Ladestand</string>
+    <string name="aktualisieren">Aktualisieren</string>
+    <string name="oeffnen">Ladestopp öffnen</string>
+    <color name="grund">#DFE8EA</color>
+    <color name="flaeche">#F7FAFA</color>
+    <color name="tinte">#0F2A33</color>
+    <color name="leise">#48626B</color>
+    <color name="petrol">#0B5E70</color>
+    <color name="leer">#C3D1D5</color>
+    <color name="symbol_grund">#0B5E70</color>
+    <bool name="hell">true</bool>
+    <style name="App" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowBackground">@color/grund</item>
+        <item name="android:statusBarColor">@color/grund</item>
+        <item name="android:navigationBarColor">@color/grund</item>
+        <item name="android:windowLightStatusBar">@bool/hell</item>
+        <item name="android:colorAccent">@color/petrol</item>
+    </style>
+</resources>
