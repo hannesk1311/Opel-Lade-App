@@ -28,11 +28,12 @@ def netzwerk_gesperrt(monkeypatch):
     monkeypatch.setattr(requests.adapters.HTTPAdapter, "send", verboten)
 
 
-def antwort(level=70, status="InProgress", stand=MITTWOCH, plugged=True, rest=None):
+def antwort(level=70, status="InProgress", stand=MITTWOCH, plugged=True, rest=None, ladezeit=None):
     return {"energy": [
         {"type": "Fuel", "level": 0, "charging": None},
         {"type": "Electric", "level": level, "updated_at": str(stand),
-         "charging": {"status": status, "plugged": plugged, "remaining_time": rest}},
+         "charging": {"status": status, "plugged": plugged, "remaining_time": rest,
+                      "next_delayed_time": ladezeit}},
     ]}
 
 
@@ -74,9 +75,9 @@ class Fahrt:
             raise netz.NetzFehler("ntfy ist nicht erreichbar.")
         self.meldungen.append((titel, text))
 
-    def abruf(self, level=70, status="InProgress", alter=0, minuten=5, plugged=True, fehler=None, rest=None):
+    def abruf(self, level=70, status="InProgress", alter=0, minuten=5, plugged=True, fehler=None, rest=None, ladezeit=None):
         stand = self.jetzt - timedelta(minutes=alter)
-        self.naechste = fehler or antwort(level, status, stand, plugged, rest)
+        self.naechste = fehler or antwort(level, status, stand, plugged, rest, ladezeit)
         self.zustand = steuerung.zyklus(self, self, self.zustand, KONFIG, self.jetzt, lambda z: None)
         self.jetzt += timedelta(minutes=minuten)
 

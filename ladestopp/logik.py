@@ -22,6 +22,12 @@ ABFRAGEPAUSE = timedelta(minutes=5)  # Mindestabstand für "Jetzt abfragen" in d
 STARTFRIST = timedelta(minutes=10)  # so lange nach der Startzeit darf das Auto von selbst beginnen
 MAX_START_VERSUCHE = 3
 
+# Ein echtes "Aus" kennt das Auto nicht, nur "laden ab". Nach einem Stopp muss diese Ladezeit fern bleiben.
+VORLAUF = timedelta(hours=1)  # so lange vor der Ladezeit wird sie weggeschoben
+ZURUECK = timedelta(hours=2)  # auf eine Uhrzeit, die vor 2 Stunden war: Sie kommt erst morgen wieder
+SELBSTSTART_FENSTER = timedelta(minutes=25)
+TAG = 24 * 60
+
 LAEDT = "InProgress"
 ABGESTECKT = "Disconnected"
 # Werte aus charging_status_enum.py von PSA Car Controller
@@ -62,6 +68,7 @@ class Fahrzeugstatus:
     eingesteckt: bool | None = None
     stand: datetime | None = None  # Zeitpunkt der Messung im Auto
     restdauer: timedelta | None = None  # bis 100 %, nur während des Ladens
+    ladezeit: int | None = None  # im Auto programmierte Uhrzeit in Minuten seit Mitternacht
 
     @property
     def laedt(self) -> bool:
@@ -102,22 +109,24 @@ def lese_status(daten) -> Fahrzeugstatus:
         raise FeldFehler("Feld 'energy[Electric].charging.status' hat einen unbekannten Wert.")
 
     eingesteckt = laden.get("plugged")
+    ladezeit = _lese_dauer(laden.get("next_delayed_time"))
     return Fahrzeugstatus(
         ladestand=ladestand,
         ladezustand=ladezustand,
         eingesteckt=eingesteckt if isinstance(eingesteckt, bool) else None,
         stand=_lese_zeit(strom.get("updated_at")) or _lese_zeit(strom.get("created_at")),
-        restdauer=_lese_dauer(laden.get("remaining_time")),
+        restdauer=_lese_dauer(laden.get("remaining_time")) or None,
+        ladezeit=None if ladezeit is None else int(ladezeit.total_seconds() // 60) % TAG,
     )
 
 
 def _lese_dauer(wert) -> timedelta | None:
-    """'PT3H20M' -> 3:20 Stunden. Unbekanntes und 0 gelten als nicht vorhanden."""
+    """'PT3H20M' -> 3:20 Stunden. None: fehlt oder ist unverständlich."""
     treffer = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", wert) if isinstance(wert, str) else None
     if not treffer:
         return None
     tage, stunden, minuten, sekunden = (int(teil or 0) for teil in treffer.groups())
-    return timedelta(days=tage, hours=stunden, minutes=minuten, seconds=sekunden) or None
+    return timedelta(days=tage, hours=stunden, minutes=minuten, seconds=sekunden)
 
 
 def _lese_zeit(wert) -> datetime | None:
@@ -148,6 +157,13 @@ class Pausieren:
     """Das Auto soll warten und um diese Zeit von selbst laden."""
 
     start: datetime
+
+
+@dataclass(frozen=True)
+class Verschieben:
+    """Die Ladezeit im Auto nach einem Stopp auf diese Uhrzeit legen, damit es nicht von selbst weiterlädt."""
+
+    auf: datetime
 
 
 @dataclass(frozen=True)
@@ -191,6 +207,12 @@ class Zustand:
     gleiche_abrufe: int = 0  # so viele Abrufe in Folge mit demselben Ladezustand
     minuten_pro_prozent: float | None = None
 
+    # Ladezeit, die unser Stopp oder Warten im Auto hinterlassen hat. None: keine oder am Auto geändert
+    ladezeit: int | None = None
+    ladezeit_neu: int | None = None  # verschickt, vom Auto noch nicht bestätigt
+    ladezeit_versuche: int = 0
+    ladezeit_fremd: bool = False
+
     # Letzter bekannter Status, für die Anzeige in der App
     ladestand: float | None = None
     ladezustand: str | None = None
@@ -207,6 +229,8 @@ class Zustand:
         self.messpunkte = []
         self.minuten_pro_prozent = None  # die nächste Säule kann schneller oder langsamer sein
         self.gleiche_abrufe = 0
+        # self.ladezeit bleibt: Das Auto wartet damit auch beim nächsten Anstecken.
+        self.ladezeit_neu, self.ladezeit_versuche, self.ladezeit_fremd = None, 0, False
         self.plane_neu()
 
     def plane_neu(self) -> None:
@@ -249,6 +273,8 @@ def nach_status(alt: Zustand, status: Fahrzeugstatus, tageslimit: int, jetzt: da
         if neu.versuche > 0:
             neu.stopp = BESTAETIGT
             neu.stopp_auftrag = False
+        if neu.stopp == BESTAETIGT:
+            aktionen += _halte_stopp(neu, status, jetzt)
         if neu.stopp == BESTAETIGT and STOPP_BESTAETIGT not in neu.gemeldet:
             aktionen.append(Melden(
                 STOPP_BESTAETIGT,
@@ -256,6 +282,11 @@ def nach_status(alt: Zustand, status: Fahrzeugstatus, tageslimit: int, jetzt: da
                 f"Das Laden ist bei {status.ladestand:g} % beendet. Bitte Auto umparken.",
             ))
         return neu, aktionen
+
+    if neu.stopp == BESTAETIGT and alt.ladezustand != LAEDT and _von_selbst_gestartet(neu, jetzt):
+        neu.stopp, neu.versuche, neu.stopp_auftrag = OFFEN, 0, True
+    elif neu.stopp == OFFEN and neu.versuche == 0 and (neu.warten == KEINE or neu.start_versuche > 0):
+        neu.ladezeit = None  # Das Auto lädt wieder sofort, die alte Ladezeit gilt nicht mehr.
 
     # Ab hier lädt das Auto. Den Ladestand meldet es dabei nicht von selbst, nur nach dem Aufwecken.
     alter = status.alter(jetzt)
@@ -272,6 +303,8 @@ def nach_status(alt: Zustand, status: Fahrzeugstatus, tageslimit: int, jetzt: da
         if neu.versuche < MAX_STOPP_VERSUCHE:
             neu.versuche += 1
             neu.letzter_stopp = jetzt
+            neu.ladezeit = neu.ladezeit_neu = None
+            neu.ladezeit_versuche, neu.ladezeit_fremd = 0, False
             aktionen.append(Stoppen(neu.versuche))
         else:
             neu.stopp = GESCHEITERT
@@ -293,6 +326,38 @@ def nach_status(alt: Zustand, status: Fahrzeugstatus, tageslimit: int, jetzt: da
         aktionen.append(Wecken())
 
     return neu, aktionen
+
+
+def _minuten(zeit: datetime) -> int:
+    return zeit.hour * 60 + zeit.minute
+
+
+def _halte_stopp(z: Zustand, status: Fahrzeugstatus, jetzt: datetime) -> list:
+    """Schiebt die Ladezeit im Auto weg, bevor es von selbst weiterlädt."""
+    if status.ladezeit is None or z.ladezeit_fremd:
+        return []
+    if z.ladezeit_neu is not None and status.ladezeit == z.ladezeit_neu:
+        z.ladezeit, z.ladezeit_neu, z.ladezeit_versuche = z.ladezeit_neu, None, 0
+    elif z.ladezeit is None:
+        z.ladezeit = status.ladezeit
+    elif status.ladezeit != z.ladezeit:
+        # Jemand hat am Auto oder in der Opel-App eine eigene Zeit eingestellt: nicht einmischen.
+        z.ladezeit = z.ladezeit_neu = None
+        z.ladezeit_fremd = True
+        return []
+    faellig = timedelta(minutes=(z.ladezeit - _minuten(jetzt)) % TAG) <= VORLAUF
+    if not faellig or z.ladezeit_versuche >= MAX_STOPP_VERSUCHE:
+        return []
+    auf = jetzt - ZURUECK
+    z.ladezeit_neu = _minuten(auf)
+    z.ladezeit_versuche += 1
+    return [Verschieben(auf)]
+
+
+def _von_selbst_gestartet(z: Zustand, jetzt: datetime) -> bool:
+    """Hat das Auto zur programmierten Zeit begonnen? Sonst war es ein Neustart von Hand, und der bleibt."""
+    return any(zeit is not None and timedelta(minutes=(_minuten(jetzt) - zeit) % TAG) <= SELBSTSTART_FENSTER
+               for zeit in (z.ladezeit, z.ladezeit_neu))
 
 
 def nach_fehler(alt: Zustand, grund: str):
@@ -399,6 +464,9 @@ def _plane_start(z: Zustand, status: Fahrzeugstatus, limit: int, jetzt: datetime
         if jetzt < z.start_um + STARTFRIST:
             return []
         return _starte(z, status, jetzt)
+    if z.bis is None and z.warten == KEINE and z.ladezeit is not None and status.ladezeit == z.ladezeit \
+            and status.ladezustand == "Stopped" and z.gleiche_abrufe >= 2 and status.ladestand < limit:
+        return _starte(z, status, jetzt)  # Das Auto wartet nur noch wegen unseres letzten Stopps.
     if z.warten == VORBEI or z.bis is None or jetzt >= z.bis or status.ladestand >= limit:
         return []
 
@@ -422,7 +490,7 @@ def _plane_start(z: Zustand, status: Fahrzeugstatus, limit: int, jetzt: datetime
 
 def _pruefe_warten(z: Zustand, status: Fahrzeugstatus, jetzt: datetime) -> list:
     if not status.laedt:
-        z.warten = WARTET
+        z.warten, z.ladezeit = WARTET, _minuten(z.start_um.astimezone(jetzt.tzinfo))
         if SPAETER_LADEN in z.gemeldet:
             return []
         return [Melden(SPAETER_LADEN, "Auto lädt später",
@@ -473,6 +541,8 @@ def stopp_von_hand(alt: Zustand, jetzt: datetime):
     neu.stopp_auftrag = True
     neu.warten, neu.start_um = VORBEI, None
     neu.versuche = 1
+    neu.ladezeit = neu.ladezeit_neu = None
+    neu.ladezeit_versuche, neu.ladezeit_fremd = 0, False
     neu.letzter_stopp = jetzt
     neu.gemeldet = [a for a in neu.gemeldet if a not in (STOPP_BESTAETIGT, STOPP_FEHLGESCHLAGEN)]
     return neu, [Stoppen(1)]

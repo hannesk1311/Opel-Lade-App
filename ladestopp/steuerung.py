@@ -8,8 +8,8 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
 from . import netz
-from .logik import (WARTET, Abgelehnt, FeldFehler, Melden, Pausieren, Starten, Stoppen, Wecken,
-                    Zustand, frage_ab, lese_status, merke_meldung, nach_fehler, nach_status, prognose, setze_ziel, stopp_von_hand)
+from .logik import (WARTET, Abgelehnt, FeldFehler, Melden, Pausieren, Starten, Stoppen,
+                    Verschieben, Wecken, Zustand, frage_ab, lese_status, merke_meldung, nach_fehler, nach_status, prognose, setze_ziel, stopp_von_hand)
 
 LOG = logging.getLogger(__name__)
 ANTWORTZEIT_S = 40  # so lange braucht das Auto nach dem Aufwecken für frische Werte
@@ -51,6 +51,10 @@ def fuehre_aus(auto, ntfy, zustand: Zustand, aktionen, jetzt: datetime, speicher
                 case Pausieren(start):
                     LOG.info("Auto soll warten und ab %s laden.", start.astimezone(jetzt.tzinfo).strftime("%H:%M"))
                     auto.lade_ab(start)
+                case Verschieben(auf):
+                    LOG.info("Halte den Stopp: Ladezeit im Auto auf %s verschoben.",
+                             auf.astimezone(jetzt.tzinfo).strftime("%H:%M"))
+                    auto.lade_ab(auf)
                 case Starten(versuch):
                     LOG.info("Starte das Laden (Versuch %d).", versuch)
                     auto.starte()

@@ -6,10 +6,12 @@ Fernbefehle übernimmt [PSA Car Controller](https://github.com/flobz/psa_car_con
 
 ## Vor dem ersten echten Einsatz lesen
 
-- **"Stopp" heißt zeitversetztes Laden.** PSA Car Controller stellt das Auto auf Laden zur
-  einprogrammierten Uhrzeit um. Bleibt es eingesteckt, kann es dann von selbst weiterladen, und das
-  Programm stoppt nicht noch einmal. Stelle die Uhrzeit im Auto deshalb auf eine Zeit, zu der du
-  nicht mehr an der Säule stehst, zum Beispiel nachts.
+- **Das Auto kennt kein "Aus", nur "jetzt laden" und "laden ab".** Ein Stopp stellt es auf "laden ab" zur
+  einprogrammierten Uhrzeit. Solange es eingesteckt bleibt, schiebt das Programm diese Zeit eine Stunde
+  vorher auf den nächsten Tag weiter und stoppt erneut, falls das Auto trotzdem beginnt. **Die Ladezeit
+  im Auto ändert sich dadurch.** Dafür muss der PC laufen.
+- **Eigene Ladezeiten bleiben unberührt:** Stellst du nach dem Stopp in der Opel-App oder am Auto selbst
+  eine andere Zeit ein, mischt sich das Programm nicht mehr ein.
 - **Eine Ladezeit muss im Auto eingestellt sein.** Fehlt sie, scheitert der Stopp-Befehl
   voraussichtlich mit HTTP 500.
 - **Nur eine Ladesteuerung.** Starte PSA Car Controller ohne `-c` (`--charge-control`).
@@ -129,8 +131,8 @@ Uhrzeit darin ist die der Messung im Auto. Tippen öffnet die App.
 - **Ladestand jetzt abfragen:** weckt das Auto auf und liest nach 40 Sekunden den frischen Wert. Höchstens
   alle 5 Minuten, denn jedes Aufwecken braucht etwas Strom aus der 12-V-Batterie.
 - **Laden jetzt stoppen:** sofort und unabhängig vom Limit, höchstens 3 Versuche.
-- Nach einem Stopp am Limit startest du selbst neu. Von sich aus startet das Programm das Laden nur
-  beim späteren Laden.
+- Nach einem Stopp startest du das Laden selbst neu oder stellst in der App ein höheres Ziel ein. Beim
+  nächsten Anstecken wartet das Auto noch wegen des letzten Stopps, dann startet das Programm das Laden.
 
 ### Späteres Laden
 
