@@ -179,6 +179,59 @@ def test_jetzt_abfragen_ueber_http(app, monkeypatch, wecken_fehler):
     assert app.fahrt.wecken == 1 and app.fahrt.abrufe == 2
 
 
+# --- Kontrolle kurz nach einem Befehl --------------------------------------
+
+
+def abrufzeiten(f, antworten, auftraege=()):
+    """Lässt die Schleife mit einer Kunstuhr laufen. Liefert die Sekunden, zu denen abgerufen wurde."""
+    zeit, zeiten = [0.0], []
+    antworten, auftraege = iter(antworten), dict(auftraege)
+
+    def status():
+        zeiten.append(zeit[0])
+        try:
+            return next(antworten)
+        except StopIteration:
+            raise Ende from None
+
+    f.status = status
+    s = Steuerung(f, f, Zustand(), KONFIG, lambda z: None, lambda l: None,
+                  uhr=lambda: MITTWOCH + timedelta(seconds=zeit[0]))
+
+    def hole(rest):
+        for wann in sorted(auftraege):
+            if zeit[0] <= wann <= zeit[0] + rest:
+                zeit[0] = wann
+                return auftraege.pop(wann)
+        zeit[0] += rest
+
+    with pytest.raises(Ende):
+        s.laufe(monoton=lambda: zeit[0], hole=hole)
+    return zeiten
+
+
+def test_stopp_wird_nach_45_sekunden_geprueft():
+    f = Fahrt()
+    assert abrufzeiten(f, [antwort(80), antwort(80, "Stopped"), antwort(80, "Stopped")]) == [0, 45, 345, 645]
+    assert f.stopps == 1 and f.titel == ["Laden gestoppt"]
+
+
+def test_handstopp_wird_nach_45_sekunden_geprueft():
+    f = Fahrt()
+    zeiten = abrufzeiten(f, [antwort(60), antwort(60, "Stopped")], {100: Auftrag("stopp")})
+    assert zeiten == [0, 145, 445] and f.titel == ["Laden gestoppt"]
+
+
+def test_ohne_befehl_bleibt_es_bei_5_minuten():
+    assert abrufzeiten(Fahrt(), [antwort(60)] * 3) == [0, 300, 600, 900]
+
+
+def test_wirkungsloser_stopp_bleibt_bei_drei_versuchen():
+    f = Fahrt()
+    abrufzeiten(f, [antwort(80, stand=MITTWOCH + timedelta(hours=1))] * 12)
+    assert f.stopps == 3 and f.titel == ["Ladestopp fehlgeschlagen"]
+
+
 # --- Speichern -------------------------------------------------------------
 
 

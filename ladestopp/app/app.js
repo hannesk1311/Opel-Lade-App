@@ -41,15 +41,18 @@ function zeige(s) {
     : ZUSTAENDE[s.ladezustand] || "Noch kein Status";
   $("alter").textContent = s.alter_min !== null ? `Stand ${vorMinuten(s.alter_min)}` : "";
 
-  // Unter 55 % würde die Beschriftung in den großen Ladestand laufen.
-  $("marke").style.top = `calc(${100 - Math.max(s.limit, 55)}% - 2px)`;
+  // Unter 65 % würde die Beschriftung in den großen Ladestand laufen, dann steht sie oben.
+  const tief = s.limit < 65;
+  $("marke").style.top = `calc(${100 - s.limit}% - 2px)`;
+  $("marke").classList.toggle("tief", tief);
+  $("marke-text").style.top = tief ? "0" : `${100 - s.limit}%`;
   $("marke-limit").textContent = !laedt ? `Limit ${s.limit} %`
     : s.limit === 100 ? "Lädt bis 100 %" : `Stoppt bei ${s.limit} %`;
-  $("marke-zeit").textContent = s.fertig ? `etwa ${s.fertig} Uhr` : (laedt ? "Zeit wird noch berechnet" : "");
+  $("marke-zeit").textContent = s.fertig ? `etwa ${s.fertig} Uhr` : (laedt && s.ladestand < s.limit ? "Zeit wird noch berechnet" : "");
 
   const wartet = s.stopp_wird_geprueft;
   $("stoppen").disabled = !laedt || wartet || auftragLaeuft;
-  $("stoppen").textContent = wartet ? "Stopp gesendet, wird geprüft" : "Laden jetzt stoppen";
+  $("stoppen").textContent = wartet ? "Stopp gesendet, wird gleich geprüft" : "Laden jetzt stoppen";
 
   $("abfragen").disabled = s.abfrage_laeuft || auftragLaeuft;
   $("abfragen").textContent = s.abfrage_laeuft ? "Auto wird gefragt, etwa 40 Sekunden" : "Ladestand jetzt abfragen";

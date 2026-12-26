@@ -13,6 +13,7 @@ from .logik import (WARTET, Abgelehnt, FeldFehler, Melden, Pausieren, Starten, S
 
 LOG = logging.getLogger(__name__)
 ANTWORTZEIT_S = 40  # so lange braucht das Auto nach dem Aufwecken für frische Werte
+KONTROLLE_S = 45  # so lange nach einem Befehl wird nachgesehen, ob er gewirkt hat
 TAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 
 
@@ -126,6 +127,7 @@ class Steuerung:
             rest = naechster - monoton()
             if rest <= 0:
                 self._abfrage_offen = False
+                befehl = self._letzter_befehl()
                 try:
                     self.zustand = zyklus(self.auto, self.ntfy, self.zustand, self.konfig,
                                           self.uhr(), self.speichern)
@@ -133,10 +135,18 @@ class Steuerung:
                 except Exception:  # Das Programm soll auch unerwartete Fehler überleben.
                     LOG.exception("Unerwarteter Fehler, nächster Versuch beim nächsten Abruf.")
                 naechster = monoton() + self.konfig.intervall_s
+                if self._letzter_befehl() != befehl:
+                    naechster = min(naechster, monoton() + KONTROLLE_S)
             elif auftrag := hole(rest):
+                befehl = self._letzter_befehl()
                 self.bearbeite(auftrag)
+                if self._letzter_befehl() != befehl:
+                    naechster = min(naechster, monoton() + KONTROLLE_S)
                 if auftrag.art == "abfrage" and self._abfrage_offen:
                     naechster = min(naechster, monoton() + min(ANTWORTZEIT_S, self.konfig.intervall_s))
+
+    def _letzter_befehl(self):
+        return self.zustand.letzter_stopp, self.zustand.letztes_warten, self.zustand.letzter_start
 
     def bearbeite(self, auftrag: Auftrag) -> None:
         try:
