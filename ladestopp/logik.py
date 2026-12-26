@@ -17,6 +17,7 @@ MAX_VERLAUF = 20
 # Späteres Laden: Reserve vor der Zielzeit, denn nahe am Ziel lädt das Auto oft langsamer.
 RESERVE = timedelta(minutes=30)
 RESERVE_FAKTOR = 1.1
+ANLAUF = timedelta(minutes=3)  # so lange nach dem Ladestart ist die Restzeit des Autos unbrauchbar
 MIN_WARTEN = timedelta(minutes=30)  # für weniger lohnt sich das Unterbrechen nicht
 ABFRAGEPAUSE = timedelta(minutes=5)  # Mindestabstand für "Jetzt abfragen" in der App
 STARTFRIST = timedelta(minutes=10)  # so lange nach der Startzeit darf das Auto von selbst beginnen
@@ -212,6 +213,7 @@ class Zustand:
     ladezeit_neu: int | None = None  # verschickt, vom Auto noch nicht bestätigt
     ladezeit_versuche: int = 0
     ladezeit_fremd: bool = False
+    ladebeginn: datetime | None = None  # Zeitstempel der ersten Meldung "lädt"
     weiterladen: bool = False  # neues Ziel nach unserem Stopp: Das Auto soll wieder starten
 
     # Letzter bekannter Status, für die Anzeige in der App
@@ -267,6 +269,10 @@ def nach_status(alt: Zustand, status: Fahrzeugstatus, tageslimit: int, jetzt: da
     neu.eingesteckt = True
     limit = neu.limit(tageslimit)
     _merke_messpunkt(neu, status)
+    if not status.laedt:
+        neu.ladebeginn = None
+    elif alt.ladezustand != LAEDT:
+        neu.ladebeginn = status.stand
     _merke_tempo(neu, status)
     aktionen += _pruefe_zielzeit(neu, status, limit, jetzt)
     if neu.weiterladen and status.laedt:
@@ -444,7 +450,9 @@ def _merke_tempo(z: Zustand, status: Fahrzeugstatus) -> None:
     if not status.laedt or status.ladestand >= 100:
         return
     werte = []
-    if status.restdauer:
+    # Gleich nach dem Start nannte das echte Auto 10,5 statt 3 Stunden. Ein bekanntes Tempo ist besser.
+    anlauf = z.ladebeginn is not None and status.stand is not None and status.stand - z.ladebeginn < ANLAUF
+    if status.restdauer and not (anlauf and z.minuten_pro_prozent):
         werte.append(status.restdauer.total_seconds() / 60 / (100 - status.ladestand))
     if ende := _gemessene_prognose(z, 100):
         dauer = ende - datetime.fromisoformat(z.messpunkte[-1][0])

@@ -249,3 +249,18 @@ def test_bei_100_prozent_wird_auch_nach_schaetzung_nicht_gestoppt():
     auto.zustand, _ = setze_ziel(auto.zustand, 100, None)
     auto.fahre(0.9)
     assert auto.stopps == 0
+
+
+def test_restzeit_direkt_nach_dem_start_zaehlt_nicht(tmp_path):
+    f = Fahrt()
+    f.abruf(52, rest="PT2H55M")
+    f.abruf(53, "Stopped")
+    tempo = f.zustand.minuten_pro_prozent
+    f.abruf(53, rest="PT10H30M", minuten=1)
+    f.abruf(53, rest="PT10H30M", alter=1)  # dieselbe Meldung noch einmal
+    assert f.zustand.minuten_pro_prozent == tempo
+    speichere_zustand(tmp_path / "z.json", f.zustand)
+    assert lade_zustand(tmp_path / "z.json").ladebeginn == f.zustand.ladebeginn
+    f.jetzt += timedelta(minutes=20)
+    f.abruf(60, rest="PT4H")  # frische Meldung, das Tempo hat sich wirklich geändert
+    assert f.zustand.minuten_pro_prozent == pytest.approx(6)

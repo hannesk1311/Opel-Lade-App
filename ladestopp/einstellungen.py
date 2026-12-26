@@ -14,7 +14,7 @@ LOG = logging.getLogger(__name__)
 WOCHENTAGE = ["montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag"]
 MIN_INTERVALL_MINUTEN = 5
 ZEITFELDER = ("letztes_wecken", "letzter_abruf", "letzter_stopp", "bis", "stand",
-              "start_um", "letztes_warten", "letzter_start", "letzte_abfrage")
+              "start_um", "letztes_warten", "letzter_start", "ladebeginn", "letzte_abfrage")
 
 
 class KonfigFehler(Exception):
