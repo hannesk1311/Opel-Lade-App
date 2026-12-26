@@ -131,7 +131,8 @@ Uhrzeit darin ist die der Messung im Auto. Tippen öffnet die App.
 - **Ladestand jetzt abfragen:** weckt das Auto auf und liest nach 40 Sekunden den frischen Wert. Höchstens
   alle 5 Minuten, denn jedes Aufwecken braucht etwas Strom aus der 12-V-Batterie.
 - **Laden jetzt stoppen:** sofort und unabhängig vom Limit, höchstens 3 Versuche.
-- Nach einem Stopp startest du das Laden selbst neu oder stellst in der App ein höheres Ziel ein. Beim
+- Nach einem Stopp startest du das Laden selbst neu oder stellst in der App ein höheres Ziel ein,
+  dann startet es sofort. Beim
   nächsten Anstecken wartet das Auto noch wegen des letzten Stopps, dann startet das Programm das Laden.
 
 ### Späteres Laden

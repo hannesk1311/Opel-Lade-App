@@ -212,6 +212,7 @@ class Zustand:
     ladezeit_neu: int | None = None  # verschickt, vom Auto noch nicht bestätigt
     ladezeit_versuche: int = 0
     ladezeit_fremd: bool = False
+    weiterladen: bool = False  # neues Ziel nach unserem Stopp: Das Auto soll wieder starten
 
     # Letzter bekannter Status, für die Anzeige in der App
     ladestand: float | None = None
@@ -231,6 +232,7 @@ class Zustand:
         self.gleiche_abrufe = 0
         # self.ladezeit bleibt: Das Auto wartet damit auch beim nächsten Anstecken.
         self.ladezeit_neu, self.ladezeit_versuche, self.ladezeit_fremd = None, 0, False
+        self.weiterladen = False
         self.plane_neu()
 
     def plane_neu(self) -> None:
@@ -267,6 +269,11 @@ def nach_status(alt: Zustand, status: Fahrzeugstatus, tageslimit: int, jetzt: da
     _merke_messpunkt(neu, status)
     _merke_tempo(neu, status)
     aktionen += _pruefe_zielzeit(neu, status, limit, jetzt)
+    if neu.weiterladen and status.laedt:
+        # Kurz nach dem Stopp kann der Status noch den alten Zustand zeigen.
+        neu.weiterladen = neu.letzter_stopp is not None and timedelta(0) <= jetzt - neu.letzter_stopp < PRUEFPAUSE
+    elif neu.weiterladen and status.ladestand < limit:
+        neu.versuche = 0  # Der Stopp galt dem alten Ziel.
     aktionen += _plane_start(neu, status, limit, jetzt)
 
     if not status.laedt:
@@ -304,7 +311,7 @@ def nach_status(alt: Zustand, status: Fahrzeugstatus, tageslimit: int, jetzt: da
             neu.versuche += 1
             neu.letzter_stopp = jetzt
             neu.ladezeit = neu.ladezeit_neu = None
-            neu.ladezeit_versuche, neu.ladezeit_fremd = 0, False
+            neu.ladezeit_versuche, neu.ladezeit_fremd, neu.weiterladen = 0, False, False
             aktionen.append(Stoppen(neu.versuche))
         else:
             neu.stopp = GESCHEITERT
@@ -464,7 +471,8 @@ def _plane_start(z: Zustand, status: Fahrzeugstatus, limit: int, jetzt: datetime
         if jetzt < z.start_um + STARTFRIST:
             return []
         return _starte(z, status, jetzt)
-    if z.bis is None and z.warten == KEINE and z.ladezeit is not None and status.ladezeit == z.ladezeit \
+    wegen_stopp = z.weiterladen or (z.ladezeit is not None and status.ladezeit == z.ladezeit)
+    if z.bis is None and z.warten == KEINE and wegen_stopp \
             and status.ladezustand == "Stopped" and z.gleiche_abrufe >= 2 and status.ladestand < limit:
         return _starte(z, status, jetzt)  # Das Auto wartet nur noch wegen unseres letzten Stopps.
     if z.warten == VORBEI or z.bis is None or jetzt >= z.bis or status.ladestand >= limit:
@@ -542,7 +550,7 @@ def stopp_von_hand(alt: Zustand, jetzt: datetime):
     neu.warten, neu.start_um = VORBEI, None
     neu.versuche = 1
     neu.ladezeit = neu.ladezeit_neu = None
-    neu.ladezeit_versuche, neu.ladezeit_fremd = 0, False
+    neu.ladezeit_versuche, neu.ladezeit_fremd, neu.weiterladen = 0, False, False
     neu.letzter_stopp = jetzt
     neu.gemeldet = [a for a in neu.gemeldet if a not in (STOPP_BESTAETIGT, STOPP_FEHLGESCHLAGEN)]
     return neu, [Stoppen(1)]
@@ -568,6 +576,7 @@ def setze_ziel(alt: Zustand, ziel: int | None, bis: datetime | None, jetzt: date
     neu.ziel, neu.bis = ziel, bis
     neu.gemeldet = [a for a in neu.gemeldet if a != ZIEL_GEFAEHRDET]
     if ziel is not None:
+        neu.weiterladen = alt.weiterladen or (not alt.ladezeit_fremd and (alt.stopp == BESTAETIGT or alt.versuche > 0))
         neu.stopp_auftrag = False
         if neu.stopp != OFFEN:  # Eine neue Vorgabe soll nach eigenem Neustart wieder greifen.
             neu.stopp = OFFEN
@@ -576,6 +585,13 @@ def setze_ziel(alt: Zustand, ziel: int | None, bis: datetime | None, jetzt: date
     neu.plane_neu()
     if bis is None and alt.warten in (GESENDET, WARTET) and (alt.ladestand or 0) < neu.limit(tageslimit):
         neu.warten, neu.start_um = WARTET, jetzt
+        neu.start_versuche, neu.letzter_start = 1, jetzt
+        return neu, [Starten(1)]
+    if bis is None and neu.weiterladen and alt.eingesteckt and alt.ladezustand == "Stopped" \
+            and (alt.ladestand or 0) < neu.limit(tageslimit):
+        if alt.letzter_start is not None and timedelta(0) <= jetzt - alt.letzter_start < PRUEFPAUSE:
+            neu.start_versuche, neu.letzter_start = alt.start_versuche, alt.letzter_start
+            return neu, []  # Der letzte Start wird noch geprüft.
         neu.start_versuche, neu.letzter_start = 1, jetzt
         return neu, [Starten(1)]
     return neu, []
