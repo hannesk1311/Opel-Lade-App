@@ -468,8 +468,9 @@ def _plane_start(z: Zustand, status: Fahrzeugstatus, limit: int, jetzt: datetime
         if status.laedt:  # geplant oder von Hand gestartet
             z.warten, z.start_um = VORBEI, None
             return []
-        if jetzt < z.start_um + STARTFRIST:
-            return []
+        selbst_gestartet = z.letzter_start is not None and z.letzter_start >= z.start_um
+        if not selbst_gestartet and jetzt < z.start_um + STARTFRIST:
+            return []  # Das Auto soll zur programmierten Zeit von allein beginnen.
         return _starte(z, status, jetzt)
     wegen_stopp = z.weiterladen or (z.ladezeit is not None and status.ladezeit == z.ladezeit)
     if z.bis is None and z.warten == KEINE and wegen_stopp \

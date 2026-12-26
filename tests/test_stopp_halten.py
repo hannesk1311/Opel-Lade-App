@@ -166,6 +166,22 @@ def test_eigene_ladezeit_schlaegt_das_neue_ziel():
     assert f.starts == 0
 
 
+def test_schlafendes_auto_bekommt_den_start_beim_naechsten_abruf_noch_einmal():
+    f = gestoppt()
+    f.zustand.minuten_pro_prozent = 3.6
+    f.zustand, aktionen = setze_ziel(f.zustand, 85, f.jetzt + timedelta(minutes=40), f.jetzt, 80)
+    assert aktionen == []
+    f.abruf(80, "Stopped", ladezeit="PT19H", minuten=1)
+    assert f.starts == 1
+    f.abruf(80, "Stopped", ladezeit="PT19H")  # Kontrolle kurz danach: noch nichts nachlegen
+    assert f.starts == 1
+    f.abruf(80, "Stopped", ladezeit="PT19H")
+    assert f.starts == 2
+    f.abruf(81, ladezeit="PT19H")
+    f.abruf(82, ladezeit="PT19H")
+    assert f.starts == 2 and f.stopps == 1
+
+
 def test_geschaetzter_stopp_startet_nicht_von_selbst_neu():
     f = Fahrt()
     f.abruf(80, ladezeit="PT19H")
