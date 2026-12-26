@@ -147,8 +147,9 @@ Uhrzeit darin ist die der Messung im Auto. Tippen öffnet die App.
 
 ## Verhalten im Detail
 
-- Der Status wird alle 5 Minuten abgefragt, egal wie oft App oder Widget geöffnet werden. Nur
-  "Ladestand jetzt abfragen" löst eine zusätzliche Abfrage aus.
+- Der Status wird alle 5 Minuten abgefragt, egal wie oft App oder Widget geöffnet werden. Eine
+  zusätzliche Abfrage gibt es nur 45 Sekunden nach einem Befehl, um seine Wirkung zu prüfen, und über
+  "Ladestand jetzt abfragen".
 - Während des Ladens meldet das Auto den Ladestand nur nach dem Aufwecken, und geweckt wird höchstens
   einmal pro Stunde. Dazwischen rechnet das Programm aus dem Ladetempo hoch. Es weckt möglichst dann,
   wenn das Limit erreicht sein müsste, und stoppt nach der Schätzung, wenn es nicht wecken darf.
