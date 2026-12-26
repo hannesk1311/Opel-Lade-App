@@ -51,6 +51,9 @@ function zeige(s) {
   $("stoppen").disabled = !laedt || wartet || auftragLaeuft;
   $("stoppen").textContent = wartet ? "Stopp gesendet, wird geprüft" : "Laden jetzt stoppen";
 
+  $("abfragen").disabled = s.abfrage_laeuft || auftragLaeuft;
+  $("abfragen").textContent = s.abfrage_laeuft ? "Auto wird gefragt, etwa 40 Sekunden" : "Ladestand jetzt abfragen";
+
   $("ziel-titel").textContent = s.eingesteckt ? "Dieser Ladevorgang" : "Nächster Ladevorgang";
   $("ziel-text").hidden = $("ziel-loeschen").hidden = s.ziel === null;
   $("ziel-text").textContent = `Lädt auf ${s.ziel} %` + (s.bis ? `, fertig bis ${s.bis} Uhr` : "");
@@ -144,6 +147,10 @@ $("stoppen").addEventListener("click", () => $("frage").showModal());
 $("frage").addEventListener("close", () => {
   if ($("frage").returnValue === "ja") sende("stopp");
   $("frage").returnValue = "";
+});
+$("abfragen").addEventListener("click", () => {
+  $("abfragen").disabled = true;
+  sende("abfrage");
 });
 $("voll").addEventListener("click", () => sende("ziel", { ziel: 100 }));
 $("ziel-loeschen").addEventListener("click", () => sende("ziel", { ziel: null }));

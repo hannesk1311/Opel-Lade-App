@@ -18,6 +18,7 @@ MAX_VERLAUF = 20
 RESERVE = timedelta(minutes=30)
 RESERVE_FAKTOR = 1.1
 MIN_WARTEN = timedelta(minutes=30)  # für weniger lohnt sich das Unterbrechen nicht
+ABFRAGEPAUSE = timedelta(minutes=5)  # Mindestabstand für "Jetzt abfragen" in der App
 STARTFRIST = timedelta(minutes=10)  # so lange nach der Startzeit darf das Auto von selbst beginnen
 MAX_START_VERSUCHE = 3
 
@@ -171,6 +172,7 @@ class Zustand:
     fehler_in_folge: int = 0
     letztes_wecken: datetime | None = None
     letzter_abruf: datetime | None = None
+    letzte_abfrage: datetime | None = None  # "Jetzt abfragen" aus der App
     letzter_stopp: datetime | None = None
     stopp_auftrag: bool = False  # "Jetzt stoppen" aus der App, unabhängig vom Limit
     eingesteckt: bool = False
@@ -255,8 +257,14 @@ def nach_status(alt: Zustand, status: Fahrzeugstatus, tageslimit: int, jetzt: da
             ))
         return neu, aktionen
 
-    # Ab hier lädt das Auto.
-    soll_stoppen = neu.stopp_auftrag or (limit < 100 and status.ladestand >= limit)
+    # Ab hier lädt das Auto. Den Ladestand meldet es dabei nicht von selbst, nur nach dem Aufwecken.
+    alter = status.alter(jetzt)
+    veraltet = alter is not None and alter > VERALTET_NACH
+    darf_wecken = veraltet and (neu.letztes_wecken is None or jetzt - neu.letztes_wecken >= WECKPAUSE)
+    bis_limit = _dauer_bis(neu, status, limit, jetzt) if limit < 100 else None
+    # Geschätzt am Limit: lieber nachfragen. Geht das gerade nicht, zählt die Schätzung.
+    geschaetzt_am_limit = bis_limit is not None and bis_limit <= timedelta(0) and not darf_wecken
+    soll_stoppen = neu.stopp_auftrag or (limit < 100 and status.ladestand >= limit) or geschaetzt_am_limit
     wird_geprueft = neu.letzter_stopp is not None and timedelta(0) <= jetzt - neu.letzter_stopp < PRUEFPAUSE
     if neu.stopp == OFFEN and not soll_stoppen and not wird_geprueft:
         neu.versuche = 0  # Limit wurde inzwischen erhöht, der alte Stopp ist erledigt.
@@ -269,9 +277,6 @@ def nach_status(alt: Zustand, status: Fahrzeugstatus, tageslimit: int, jetzt: da
             neu.stopp = GESCHEITERT
             neu.stopp_auftrag = False
 
-    alter = status.alter(jetzt)
-    veraltet = alter is not None and alter > VERALTET_NACH
-
     if neu.stopp == GESCHEITERT and STOPP_FEHLGESCHLAGEN not in neu.gemeldet:
         text = (
             f"Das Auto lädt nach {MAX_STOPP_VERSUCHE} Stopp-Versuchen laut Status weiter "
@@ -281,7 +286,9 @@ def nach_status(alt: Zustand, status: Fahrzeugstatus, tageslimit: int, jetzt: da
             text += f" Achtung: Der Status ist {alter.total_seconds() // 60:.0f} Minuten alt."
         aktionen.append(Melden(STOPP_FEHLGESCHLAGEN, "Ladestopp fehlgeschlagen", text))
 
-    if veraltet and (neu.letztes_wecken is None or jetzt - neu.letztes_wecken >= WECKPAUSE):
+    # Wird das Limit in der nächsten Stunde erreicht, das einzige Wecken bis dahin aufheben.
+    lohnt_warten = bis_limit is not None and timedelta(0) < bis_limit < WECKPAUSE and neu.stopp == OFFEN
+    if darf_wecken and not lohnt_warten:
         neu.letztes_wecken = jetzt
         aktionen.append(Wecken())
 
@@ -318,8 +325,23 @@ def _merke_messpunkt(z: Zustand, status: Fahrzeugstatus) -> None:
         z.messpunkte = [p for p in z.messpunkte if datetime.fromisoformat(p[0]) >= aeltester]
 
 
+def _dauer_bis(z: Zustand, status: Fahrzeugstatus, limit: int, jetzt: datetime) -> timedelta | None:
+    """Geschätzte Restzeit bis zum Limit, 0 oder negativ: vermutlich erreicht. None: unbekannt."""
+    if z.minuten_pro_prozent is None or status.stand is None:
+        return None
+    return status.stand + timedelta(minutes=z.minuten_pro_prozent * (limit - status.ladestand)) - jetzt
+
+
 def prognose(z: Zustand, limit: int) -> datetime | None:
     """Voraussichtlicher Zeitpunkt, zu dem das Limit erreicht ist. None: noch zu wenig Daten."""
+    if gemessen := _gemessene_prognose(z, limit):
+        return gemessen
+    if z.minuten_pro_prozent is None or z.stand is None or z.ladestand >= limit:
+        return None
+    return z.stand + timedelta(minutes=z.minuten_pro_prozent * (limit - z.ladestand))
+
+
+def _gemessene_prognose(z: Zustand, limit: int) -> datetime | None:
     if len(z.messpunkte) < 2 or z.messpunkte[-1][1] >= limit:
         return None
     (zeit_a, level_a), (zeit_b, level_b) = z.messpunkte[0], z.messpunkte[-1]
@@ -352,7 +374,7 @@ def _merke_tempo(z: Zustand, status: Fahrzeugstatus) -> None:
     werte = []
     if status.restdauer:
         werte.append(status.restdauer.total_seconds() / 60 / (100 - status.ladestand))
-    if ende := prognose(z, 100):
+    if ende := _gemessene_prognose(z, 100):
         dauer = ende - datetime.fromisoformat(z.messpunkte[-1][0])
         werte.append(dauer.total_seconds() / 60 / (100 - z.messpunkte[-1][1]))
     if werte:
@@ -454,6 +476,16 @@ def stopp_von_hand(alt: Zustand, jetzt: datetime):
     neu.letzter_stopp = jetzt
     neu.gemeldet = [a for a in neu.gemeldet if a not in (STOPP_BESTAETIGT, STOPP_FEHLGESCHLAGEN)]
     return neu, [Stoppen(1)]
+
+
+def frage_ab(alt: Zustand, jetzt: datetime):
+    """'Jetzt abfragen': weckt das Auto auf, damit es frische Werte meldet."""
+    if alt.letzte_abfrage is not None and timedelta(0) <= jetzt - alt.letzte_abfrage < ABFRAGEPAUSE:
+        minuten = -((jetzt - alt.letzte_abfrage - ABFRAGEPAUSE) // timedelta(minutes=1))
+        raise Abgelehnt(f"Gerade erst abgefragt. Wieder möglich in {minuten} Min.")
+    neu = deepcopy(alt)
+    neu.letzte_abfrage = neu.letztes_wecken = jetzt
+    return neu, [Wecken()]
 
 
 def setze_ziel(alt: Zustand, ziel: int | None, bis: datetime | None, jetzt: datetime | None = None,

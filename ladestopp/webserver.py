@@ -33,6 +33,8 @@ def lese_auftrag(pfad: str, daten) -> Auftrag:
         raise Ungueltig("JSON-Objekt erwartet.")
     if pfad == "/api/stopp":
         return Auftrag("stopp")
+    if pfad == "/api/abfrage":
+        return Auftrag("abfrage")
     if pfad == "/api/limits":
         limits = daten.get("limits")
         if not isinstance(limits, list) or len(limits) != 7 or not all(map(ist_limit, limits)):
@@ -107,7 +109,7 @@ class Anfrage(BaseHTTPRequestHandler):
         if self.headers.get("X-Ladestopp") != "1":
             self._json(403, {"fehler": "Nur aus der App erlaubt."})
             return
-        if self.path not in ("/api/stopp", "/api/ziel", "/api/limits"):
+        if self.path not in ("/api/stopp", "/api/abfrage", "/api/ziel", "/api/limits"):
             self._json(404, {"fehler": "Nicht gefunden."})
             return
         try:

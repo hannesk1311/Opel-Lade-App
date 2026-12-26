@@ -9,9 +9,10 @@ from datetime import datetime, timedelta
 
 from . import netz
 from .logik import (WARTET, Abgelehnt, FeldFehler, Melden, Pausieren, Starten, Stoppen, Wecken,
-                    Zustand, lese_status, merke_meldung, nach_fehler, nach_status, prognose, setze_ziel, stopp_von_hand)
+                    Zustand, frage_ab, lese_status, merke_meldung, nach_fehler, nach_status, prognose, setze_ziel, stopp_von_hand)
 
 LOG = logging.getLogger(__name__)
+ANTWORTZEIT_S = 40  # so lange braucht das Auto nach dem Aufwecken für frische Werte
 TAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 
 
@@ -54,7 +55,7 @@ def fuehre_aus(auto, ntfy, zustand: Zustand, aktionen, jetzt: datetime, speicher
                     LOG.info("Starte das Laden (Versuch %d).", versuch)
                     auto.starte()
                 case Wecken():
-                    LOG.info("Ladestand ist veraltet, wecke das Auto auf.")
+                    LOG.info("Wecke das Auto auf, damit es frische Werte meldet.")
                     auto.wecke()
                 case Melden():
                     # Erst nach Erfolg merken, sonst ginge die Meldung bei einem Fehler verloren.
@@ -90,7 +91,7 @@ def naechster_zeitpunkt(stunde: int, minute: int, jetzt: datetime) -> datetime:
 class Auftrag:
     """Ein Auftrag aus der App. Der Webserver wartet auf 'fertig'."""
 
-    art: str  # "stopp", "ziel" oder "limits"
+    art: str  # "stopp", "ziel", "limits" oder "abfrage"
     daten: dict = field(default_factory=dict)
     fertig: threading.Event = field(default_factory=threading.Event)
     fehler: str | None = None
@@ -104,6 +105,7 @@ class Steuerung:
         self.uhr = uhr
         self.modus = modus  # None, "dry-run" oder "demo"
         self._auftraege = queue.Queue()
+        self._abfrage_offen = False
         self._ansicht = None
         self._aktualisiere_ansicht()
 
@@ -123,6 +125,7 @@ class Steuerung:
         while True:
             rest = naechster - monoton()
             if rest <= 0:
+                self._abfrage_offen = False
                 try:
                     self.zustand = zyklus(self.auto, self.ntfy, self.zustand, self.konfig,
                                           self.uhr(), self.speichern)
@@ -132,6 +135,8 @@ class Steuerung:
                 naechster = monoton() + self.konfig.intervall_s
             elif auftrag := hole(rest):
                 self.bearbeite(auftrag)
+                if auftrag.art == "abfrage" and self._abfrage_offen:
+                    naechster = min(naechster, monoton() + min(ANTWORTZEIT_S, self.konfig.intervall_s))
 
     def bearbeite(self, auftrag: Auftrag) -> None:
         try:
@@ -140,7 +145,10 @@ class Steuerung:
                 self.konfig = replace(self.konfig, limits=tuple(auftrag.daten["limits"]))
                 self.speichere_limits(list(self.konfig.limits))
             else:
-                if auftrag.art == "stopp":
+                if auftrag.art == "abfrage":
+                    self.zustand, aktionen = frage_ab(self.zustand, jetzt)
+                    self._abfrage_offen = True
+                elif auftrag.art == "stopp":
                     self.zustand, aktionen = stopp_von_hand(self.zustand, jetzt)
                 else:
                     uhrzeit = auftrag.daten.get("bis")
@@ -148,7 +156,9 @@ class Steuerung:
                     self.zustand, aktionen = setze_ziel(self.zustand, auftrag.daten["ziel"], bis, jetzt,
                                                         self.konfig.limit(jetzt))
                 fehler = fuehre_aus(self.auto, self.ntfy, self.zustand, aktionen, jetzt, self.speichern)
-                if fehler:
+                if fehler and auftrag.art == "abfrage":
+                    auftrag.fehler = fehler[0] + " Der letzte bekannte Stand wird trotzdem gleich gelesen."
+                elif fehler:
                     auftrag.fehler = fehler[0] + " Beim nächsten Abruf wird es noch einmal versucht."
             self._aktualisiere_ansicht()
         except Abgelehnt as grund:
@@ -196,6 +206,7 @@ class Steuerung:
             "alter_min": minuten(z.stand),
             "abruf_vor_min": minuten(z.letzter_abruf),
             "abrufabstand_min": round(konfig.intervall_s / 60),
+            "abfrage_laeuft": self._abfrage_offen,
             "fehler": z.fehler,
             "limit": limit,
             "tageslimit": konfig.limit(jetzt),

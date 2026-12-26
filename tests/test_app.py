@@ -3,13 +3,14 @@
 import http.client
 import json
 import threading
+import time
 from datetime import datetime, timedelta
 
 import pytest
 
-from ladestopp import netz, webserver
+from ladestopp import netz, steuerung, webserver
 from ladestopp.einstellungen import lade_zustand, mit_app_limits, schreibe_json, speichere_zustand
-from ladestopp.logik import Abgelehnt, Zustand, setze_ziel, stopp_von_hand
+from ladestopp.logik import Abgelehnt, Wecken, Zustand, frage_ab, setze_ziel, stopp_von_hand
 from ladestopp.steuerung import Auftrag, Steuerung, naechster_zeitpunkt
 from test_ladestopp import (FIN, FREITAG, KONFIG, MITTWOCH, TOPIC, Fahrt, Sitzung, antwort, http as antwort_http,
                             netzwerk_gesperrt)  # noqa: F401  (Fixture gilt damit auch hier)
@@ -150,6 +151,32 @@ def test_uhrzeit_heute_oder_morgen():
     jetzt = datetime(2026, 1, 7, 14, 0).astimezone()
     assert naechster_zeitpunkt(15, 30, jetzt) == datetime(2026, 1, 7, 15, 30).astimezone()
     assert naechster_zeitpunkt(6, 0, jetzt) == datetime(2026, 1, 8, 6, 0).astimezone()
+
+
+# --- Jetzt abfragen --------------------------------------------------------
+
+
+def test_jetzt_abfragen_hoechstens_alle_5_minuten():
+    z, aktionen = frage_ab(Zustand(), MITTWOCH)
+    assert aktionen == [Wecken()]
+    with pytest.raises(Abgelehnt, match="in 2 Min"):
+        frage_ab(z, MITTWOCH + timedelta(minutes=3, seconds=30))
+    assert frage_ab(z, MITTWOCH + timedelta(minutes=5))[1] == [Wecken()]
+
+
+@pytest.mark.parametrize("wecken_fehler", [False, True])
+def test_jetzt_abfragen_ueber_http(app, monkeypatch, wecken_fehler):
+    monkeypatch.setattr(steuerung, "ANTWORTZEIT_S", 0.3)
+    app.fahrt.wecken_fehler = wecken_fehler
+    app.anfrage("GET", "/api/status")
+    antwort_ = json.loads(app.sende("/api/abfrage")[1])
+    assert antwort_["status"]["abfrage_laeuft"] and bool(antwort_["fehler"]) == wecken_fehler
+    assert app.fahrt.wecken == 1 and app.fahrt.abrufe == 1
+    time.sleep(0.8)
+    assert app.fahrt.abrufe == 2 and not app.ansicht()["abfrage_laeuft"]
+    assert "Gerade erst" in json.loads(app.sende("/api/abfrage")[1])["fehler"]
+    time.sleep(0.4)
+    assert app.fahrt.wecken == 1 and app.fahrt.abrufe == 2
 
 
 # --- Speichern -------------------------------------------------------------

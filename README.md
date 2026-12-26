@@ -126,6 +126,8 @@ Uhrzeit darin ist die der Messung im Auto. Tippen öffnet die App.
 - **Fertig bis:** Das Auto lädt erst später, damit es kurz vor dieser Uhrzeit fertig ist (siehe unten).
   An öffentlichen Säulen die Uhrzeit weglassen, denn durch das Warten kann der Ladevorgang dort enden.
 - **Heute voll laden:** dasselbe mit 100 %.
+- **Ladestand jetzt abfragen:** weckt das Auto auf und liest nach 40 Sekunden den frischen Wert. Höchstens
+  alle 5 Minuten, denn jedes Aufwecken braucht etwas Strom aus der 12-V-Batterie.
 - **Laden jetzt stoppen:** sofort und unabhängig vom Limit, höchstens 3 Versuche.
 - Nach einem Stopp am Limit startest du selbst neu. Von sich aus startet das Programm das Laden nur
   beim späteren Laden.
@@ -143,7 +145,11 @@ Uhrzeit darin ist die der Messung im Auto. Tippen öffnet die App.
 
 ## Verhalten im Detail
 
-- Das Auto wird höchstens alle 5 Minuten abgefragt, egal wie oft App oder Widget geöffnet werden.
+- Der Status wird alle 5 Minuten abgefragt, egal wie oft App oder Widget geöffnet werden. Nur
+  "Ladestand jetzt abfragen" löst eine zusätzliche Abfrage aus.
+- Während des Ladens meldet das Auto den Ladestand nur nach dem Aufwecken, und geweckt wird höchstens
+  einmal pro Stunde. Dazwischen rechnet das Programm aus dem Ladetempo hoch. Es weckt möglichst dann,
+  wenn das Limit erreicht sein müsste, und stoppt nach der Schätzung, wenn es nicht wecken darf.
 - Ein Ladevorgang endet, wenn das Auto als abgesteckt gemeldet wird. Bis dahin kommt jede Meldung nur
   einmal, und nach einem bestätigten oder dreimal gescheiterten Stopp folgt kein weiterer. Eine neue
   Vorgabe oder "Laden jetzt stoppen" in der App hebt das auf.

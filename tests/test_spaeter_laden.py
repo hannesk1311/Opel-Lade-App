@@ -192,3 +192,60 @@ def test_befehle_an_psacc():
     assert [url for _, url, _ in sitzung.aufrufe] == [
         f"http://localhost:5000/charge_hour?vin={FIN}&hour={ort.hour}&minute={ort.minute}",
         f"http://localhost:5000/charge_now/{FIN}/1"]
+
+
+# --- Das Auto meldet den Ladestand während des Ladens nur nach dem Aufwecken -----------
+
+
+class SchlafendesAuto(Fahrt):
+    """Lädt wirklich weiter, zeigt neue Werte aber erst nach einem Aufwecken."""
+
+    def __init__(self, level, minuten_pro_prozent):
+        super().__init__()
+        self.beginn, self.start_level, self.tempo = self.jetzt, level, minuten_pro_prozent
+        self.gemeldet_um, self.gestoppt_bei = self.jetzt, None
+
+    @property
+    def echt(self):
+        return self.gestoppt_bei or self.start_level + (self.jetzt - self.beginn) / timedelta(minutes=self.tempo)
+
+    def wecke(self):
+        super().wecke()
+        self.gemeldet_um, self.bericht = self.jetzt, self.echt
+
+    def stoppe(self):
+        super().stoppe()
+        self.gestoppt_bei = self.echt
+        self.wecke_ohne_zaehlen()
+
+    def wecke_ohne_zaehlen(self):
+        self.gemeldet_um, self.bericht = self.jetzt, self.echt
+
+    def fahre(self, stunden):
+        self.wecke_ohne_zaehlen()
+        while self.jetzt < self.beginn + timedelta(hours=stunden):
+            level = int(self.bericht)
+            rest = int((100 - level) * self.tempo)
+            alter = (self.jetzt - self.gemeldet_um) / timedelta(minutes=1)
+            zustand = "Stopped" if self.gestoppt_bei else "InProgress"
+            self.abruf(level, zustand, alter=alter, rest=f"PT{rest // 60}H{rest % 60}M")
+
+
+@pytest.mark.parametrize("tempo", [1.2, 3.5, 6, 20])
+@pytest.mark.parametrize("beginn, ziel", [(45, 50), (45, 80), (62, 80), (20, 90), (78, 80)])
+def test_limit_wird_trotz_seltener_meldungen_getroffen(tempo, beginn, ziel):
+    auto = SchlafendesAuto(beginn, tempo)
+    auto.zustand, _ = setze_ziel(auto.zustand, ziel, None)
+    dauer = (ziel - beginn) * tempo / 60
+    auto.fahre(dauer + 2)
+    assert auto.stopps == 1 and auto.titel == ["Laden gestoppt"]
+    # Höchstens zwei Abrufe zu spät (10 Minuten) und nie deutlich zu früh.
+    assert ziel - 2 <= auto.gestoppt_bei <= ziel + 10 / tempo + 1
+    assert auto.wecken <= dauer + 1
+
+
+def test_bei_100_prozent_wird_auch_nach_schaetzung_nicht_gestoppt():
+    auto = SchlafendesAuto(90, 3.5)
+    auto.zustand, _ = setze_ziel(auto.zustand, 100, None)
+    auto.fahre(0.9)
+    assert auto.stopps == 0
