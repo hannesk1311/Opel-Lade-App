@@ -1,9 +1,10 @@
-"""Startet PSA Car Controller mit zwei Korrekturen, ohne das Paket selbst zu ändern (Stand 3.7.11).
+"""Startet PSA Car Controller mit drei Korrekturen, ohne das Paket selbst zu ändern (Stand 3.7.11).
 
 1. Der Webserver bedient mehrere Verbindungen gleichzeitig. Sonst blockiert schon ein untätiger
    Browser-Tab alle anderen Abfragen.
 2. Nach einem Internetausfall meldet sich die Fernsteuerung mit dem erneuerten Token wieder an.
    Sonst nimmt sie immer das alte, und Befehle kommen bis zum Neustart nicht mehr am Auto an.
+3. /charge_hour schickt die Uhrzeit als Zahlen ans Auto, so wie /charge_now, statt als Text.
 """
 from datetime import datetime
 from functools import partial
@@ -28,6 +29,8 @@ def erneuere_und_melde_an(self, force=False):
 
 
 RemoteClient._refresh_remote_token = erneuere_und_melde_an
+_aendere_ladezeit = RemoteClient.change_charge_hour
+RemoteClient.change_charge_hour = lambda self, vin, hour, minute: _aendere_ladezeit(self, vin, int(hour), int(minute))
 web_app.run_simple = partial(web_app.run_simple, threaded=True)
 
 if __name__ == "__main__":

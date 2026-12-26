@@ -31,7 +31,7 @@ def _sende(sitzung, methode: str, url: str, ziel: str, **kwargs):
 
 
 class Auto:
-    """Die drei erlaubten Aufrufe an PSA Car Controller, mehr gibt es hier nicht."""
+    """Die fünf erlaubten Aufrufe an PSA Car Controller, mehr gibt es hier nicht."""
 
     ZIEL = "PSA Car Controller"
 
@@ -53,6 +53,14 @@ class Auto:
     def stoppe(self) -> None:
         # Die Antwort ist immer "true". Ob der Stopp wirkt, zeigt erst der nächste Abruf.
         self._get(f"/charge_now/{self._fin}/0")
+
+    def lade_ab(self, zeit) -> None:
+        """Das Auto wartet und beginnt um diese Uhrzeit von selbst, auch ohne PC."""
+        zeit = zeit.astimezone()
+        self._get(f"/charge_hour?vin={self._fin}&hour={zeit.hour}&minute={zeit.minute}")
+
+    def starte(self) -> None:
+        self._get(f"/charge_now/{self._fin}/1")
 
     def wecke(self) -> None:
         antwort = self._get(f"/wakeup/{self._fin}")
@@ -82,6 +90,12 @@ class TrockenAuto:
     def stoppe(self) -> None:
         LOG.info("[DRY-RUN] Würde den Befehl 'Laden stoppen' senden.")
 
+    def lade_ab(self, zeit) -> None:
+        LOG.info("[DRY-RUN] Würde den Befehl 'Laden ab %s' senden.", zeit.astimezone().strftime("%H:%M"))
+
+    def starte(self) -> None:
+        LOG.info("[DRY-RUN] Würde den Befehl 'Laden starten' senden.")
+
     def wecke(self) -> None:
         LOG.info("[DRY-RUN] Würde den Befehl 'Auto aufwecken' senden.")
 
@@ -100,11 +114,14 @@ class DemoAuto:
         self._uhr = uhr
         self._level, self._laden, self._seit = 62.0, "InProgress", uhr()
         self._gerechnet = uhr()
+        self._ab = None
 
     def status(self):
         jetzt = self._uhr()
         stunden = (jetzt - self._gerechnet).total_seconds() / 3600
         self._gerechnet = jetzt
+        if self._ab and jetzt >= self._ab:
+            self.starte()
         if self._laden == "InProgress":
             self._level = min(100.0, self._level + stunden * self.PROZENT_PRO_STUNDE)
             if self._level == 100:
@@ -112,10 +129,12 @@ class DemoAuto:
         elif self._laden == "Disconnected" and (jetzt - self._seit).total_seconds() > 3600:
             self._level = 60.0
             self._wechsle("InProgress")
-        elif self._laden != "Disconnected" and (jetzt - self._seit).total_seconds() > 2 * 3600:
+        elif self._laden != "Disconnected" and not self._ab and (jetzt - self._seit).total_seconds() > 2 * 3600:
             self._wechsle("Disconnected")
+        rest = int((100 - self._level) / self.PROZENT_PRO_STUNDE * 60)
         return {"energy": [{"type": "Electric", "level": int(self._level), "updated_at": str(jetzt),
-                            "charging": {"status": self._laden, "plugged": self._laden != "Disconnected"}}]}
+                            "charging": {"status": self._laden, "plugged": self._laden != "Disconnected",
+                                         "remaining_time": f"PT{rest // 60}H{rest % 60}M"}}]}
 
     def _wechsle(self, laden: str) -> None:
         self._laden, self._seit = laden, self._uhr()
@@ -124,6 +143,16 @@ class DemoAuto:
         LOG.info("[DEMO] Laden wird gestoppt.")
         if self._laden == "InProgress":
             self._wechsle("Stopped")
+
+    def lade_ab(self, zeit) -> None:
+        LOG.info("[DEMO] Auto wartet und lädt ab %s.", zeit.strftime("%H:%M"))
+        self._ab = zeit
+        self._wechsle("Stopped")
+
+    def starte(self) -> None:
+        LOG.info("[DEMO] Laden beginnt.")
+        self._ab = None
+        self._wechsle("InProgress")
 
     def wecke(self) -> None:
         LOG.info("[DEMO] Auto wird aufgeweckt.")

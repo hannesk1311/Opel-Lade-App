@@ -1,0 +1,194 @@
+"""Tests zum späteren Laden: warten, damit das Ziel erst kurz vor der Zielzeit erreicht ist."""
+
+from datetime import timedelta
+
+import pytest
+
+from ladestopp import netz
+from ladestopp.einstellungen import lade_zustand, speichere_zustand
+from ladestopp.logik import Abgelehnt, setze_ziel, stopp_von_hand
+from test_ladestopp import FIN, MITTWOCH, Fahrt, Sitzung, antwort, http, netzwerk_gesperrt  # noqa: F401
+from ladestopp.logik import lese_status
+
+BIS = MITTWOCH + timedelta(hours=15)
+# 50 % fehlen bis 100 %, das Auto meldet 5 Stunden: 6 Minuten je Prozent, bis 90 % also 4 Stunden.
+# Mit 10 % und 30 Minuten Reserve: 15:00 - 4:24 - 0:30 = 10:06 Stunden nach Beginn.
+START = MITTWOCH + timedelta(hours=10, minutes=6)
+REST = "PT5H0M"
+
+
+def wartendes_auto(ziel=90, bis=BIS):
+    f = Fahrt()
+    f.zustand, _ = setze_ziel(f.zustand, ziel, bis)
+    f.abruf(50, rest=REST)
+    assert f.wartezeiten == []  # erst beim zweiten gleichen Abruf
+    f.abruf(50, rest=REST)
+    f.abruf(50, "Stopped")
+    return f
+
+
+def gib_auftrag(f, ziel, bis=None):
+    f.zustand, aktionen = setze_ziel(f.zustand, ziel, bis, f.jetzt, 80)
+    for _ in aktionen:
+        f.starte()
+
+
+def test_ganze_nacht():
+    f = wartendes_auto()
+    assert f.wartezeiten == [START] and f.titel == ["Auto lädt später"]
+    while f.jetzt < START + timedelta(minutes=5):
+        f.abruf(50, "Stopped")
+    f.abruf(51, rest=REST)  # beginnt von selbst
+    f.abruf(89, rest=REST)
+    assert f.stopps == 0 and f.starts == 0
+    f.abruf(90)
+    f.abruf(90, "Stopped")
+    f.abruf(90, "Stopped")
+    assert f.stopps == 1 and f.starts == 0 and len(f.wartezeiten) == 1
+    assert f.titel == ["Auto lädt später", "Laden gestoppt"]
+
+
+def test_ohne_uhrzeit_wird_sofort_geladen():
+    f = Fahrt()
+    f.zustand, _ = setze_ziel(f.zustand, 90, None)
+    for _ in range(4):
+        f.abruf(50, rest=REST)
+    assert f.wartezeiten == [] and f.starts == 0
+
+
+def test_knappe_zeit_wird_nicht_verschwendet():
+    f = Fahrt()
+    f.zustand, _ = setze_ziel(f.zustand, 90, MITTWOCH + timedelta(hours=5))
+    for level in (50, 50, 51, 52):
+        f.abruf(level, rest=REST)
+    assert f.wartezeiten == [] and f.meldungen == []
+
+
+def test_ohne_restdauer_wird_erst_gemessen():
+    f = Fahrt()
+    f.zustand, _ = setze_ziel(f.zustand, 90, BIS)
+    f.abruf(50)
+    f.abruf(50)
+    f.abruf(51)
+    assert f.wartezeiten == []
+    f.abruf(53)  # 3 % in 15 Minuten
+    assert f.wartezeiten == [BIS - timedelta(minutes=37 * 5 * 1.1 + 30) - timedelta(seconds=30)]
+
+
+def test_die_langsamere_schaetzung_zaehlt():
+    f = Fahrt()
+    f.zustand, _ = setze_ziel(f.zustand, 90, BIS)
+    f.abruf(50, rest="PT1H0M")
+    f.zustand.bis = None
+    for level in (50, 51, 52):
+        f.abruf(level, rest="PT1H0M")
+    assert f.zustand.minuten_pro_prozent == pytest.approx(7.5)
+
+
+def test_von_hand_gestartet_waehrend_des_wartens():
+    f = wartendes_auto()
+    for level in (51, 52, 53):
+        f.abruf(level, rest=REST)
+    assert len(f.wartezeiten) == 1 and f.zustand.start_um is None
+    f.abruf(90)
+    assert f.stopps == 1
+
+
+@pytest.mark.parametrize("ziel", [100, 90, None])
+def test_auftrag_ohne_uhrzeit_startet_sofort(ziel):
+    f = wartendes_auto()
+    gib_auftrag(f, ziel)
+    assert f.starts == 1
+    f.abruf(50, "Stopped", minuten=1)  # Auto braucht einen Moment
+    f.abruf(51, rest=REST)
+    f.abruf(52, rest=REST)
+    assert f.starts == 1 and len(f.wartezeiten) == 1
+
+
+def test_vorgabe_loeschen_startet_nicht_ueber_dem_tageslimit():
+    f = Fahrt()
+    f.zustand, _ = setze_ziel(f.zustand, 95, BIS)
+    f.abruf(85, rest="PT2H0M")
+    f.abruf(85, rest="PT2H0M")
+    f.abruf(85, "Stopped")
+    gib_auftrag(f, None)
+    assert f.starts == 0
+
+
+def test_neue_uhrzeit_waehrend_des_wartens_plant_neu():
+    f = wartendes_auto()
+    gib_auftrag(f, 90, BIS + timedelta(hours=1))
+    f.abruf(50, "Stopped")
+    assert f.starts == 0 and f.wartezeiten == [START, START + timedelta(hours=1)]
+    gib_auftrag(f, 90, f.jetzt + timedelta(hours=2))  # jetzt eilt es
+    f.abruf(50, "Stopped")
+    assert f.starts == 1
+
+
+def test_auto_beginnt_nicht_zur_startzeit():
+    f = wartendes_auto()
+    f.jetzt = START + timedelta(minutes=5)
+    f.abruf(50, "Stopped")
+    assert f.starts == 0
+    for _ in range(6):
+        f.abruf(50, "Stopped")
+    assert f.starts == 3 and f.titel == ["Auto lädt später", "Laden hat nicht begonnen"]
+
+
+def test_auto_ignoriert_das_warten():
+    f = Fahrt()
+    f.zustand, _ = setze_ziel(f.zustand, 90, BIS)
+    for _ in range(8):
+        f.abruf(50, rest=REST)
+    assert f.wartezeiten == [START] * 3 and f.titel == ["Auto lädt schon jetzt"]
+    f.abruf(90)
+    assert f.stopps == 1
+
+
+def test_auto_wartet_schon_beim_anstecken():
+    f = Fahrt()
+    f.zustand, _ = setze_ziel(f.zustand, 90, BIS)
+    f.abruf(50, "Stopped")
+    f.abruf(50, "Stopped")
+    assert f.starts == 1 and f.wartezeiten == []  # lädt kurz, um das Tempo zu messen
+    f.abruf(50, rest=REST)
+    f.abruf(50, rest=REST)
+    f.abruf(50, "Stopped")
+    assert f.starts == 1 and f.wartezeiten == [START]
+
+
+def test_abstecken_vergisst_das_warten():
+    f = wartendes_auto()
+    f.abruf(50, "Disconnected")
+    assert f.zustand.warten == "keine" and f.zustand.start_um is None and f.zustand.bis is None
+
+
+def test_neustart_des_programms_waehrend_des_wartens(tmp_path):
+    f = wartendes_auto()
+    speichere_zustand(tmp_path / "z.json", f.zustand)
+    geladen = lade_zustand(tmp_path / "z.json")
+    assert geladen == f.zustand and geladen.start_um == START
+
+
+def test_stopp_waehrend_des_wartens_wird_erklaert():
+    f = wartendes_auto()
+    with pytest.raises(Abgelehnt, match="stecke es bitte ab"):
+        stopp_von_hand(f.zustand, f.jetzt)
+
+
+@pytest.mark.parametrize("wert, minuten", [("PT3H20M", 200), ("PT45M", 45), ("P1DT1H", 1500), ("PT0S", None),
+                                           (None, None), ("bald", None), (5, None)])
+def test_restdauer(wert, minuten):
+    dauer = lese_status(antwort(rest=wert)).restdauer
+    assert dauer == (minuten and timedelta(minutes=minuten))
+
+
+def test_befehle_an_psacc():
+    sitzung = Sitzung(http())
+    auto = netz.Auto("http://localhost:5000", FIN, sitzung)
+    auto.lade_ab(START)
+    auto.starte()
+    ort = START.astimezone()
+    assert [url for _, url, _ in sitzung.aufrufe] == [
+        f"http://localhost:5000/charge_hour?vin={FIN}&hour={ort.hour}&minute={ort.minute}",
+        f"http://localhost:5000/charge_now/{FIN}/1"]

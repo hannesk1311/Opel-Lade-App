@@ -13,7 +13,8 @@ from .logik import BESTAETIGT, GESCHEITERT, OFFEN, Zustand
 LOG = logging.getLogger(__name__)
 WOCHENTAGE = ["montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag"]
 MIN_INTERVALL_MINUTEN = 5
-ZEITFELDER = ("letztes_wecken", "letzter_abruf", "letzter_stopp", "bis", "stand")
+ZEITFELDER = ("letztes_wecken", "letzter_abruf", "letzter_stopp", "bis", "stand",
+              "start_um", "letztes_warten", "letzter_start")
 
 
 class KonfigFehler(Exception):

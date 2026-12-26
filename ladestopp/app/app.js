@@ -37,7 +37,8 @@ function zeige(s) {
 
   $("level").textContent = bekannt ? `${Math.round(s.ladestand)} %` : "–";
   $("fuellung").style.height = `${s.ladestand ?? 0}%`;
-  $("zustand").textContent = ZUSTAENDE[s.ladezustand] || "Noch kein Status";
+  $("zustand").textContent = s.laedt_ab ? `Lädt ab ${s.laedt_ab} Uhr`
+    : ZUSTAENDE[s.ladezustand] || "Noch kein Status";
   $("alter").textContent = s.alter_min !== null ? `Stand ${vorMinuten(s.alter_min)}` : "";
 
   // Unter 55 % würde die Beschriftung in den großen Ladestand laufen.

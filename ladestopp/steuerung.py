@@ -8,8 +8,8 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
 from . import netz
-from .logik import (Abgelehnt, FeldFehler, Melden, Stoppen, Wecken, Zustand, lese_status,
-                    merke_meldung, nach_fehler, nach_status, prognose, setze_ziel, stopp_von_hand)
+from .logik import (WARTET, Abgelehnt, FeldFehler, Melden, Pausieren, Starten, Stoppen, Wecken,
+                    Zustand, lese_status, merke_meldung, nach_fehler, nach_status, prognose, setze_ziel, stopp_von_hand)
 
 LOG = logging.getLogger(__name__)
 TAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
@@ -47,6 +47,12 @@ def fuehre_aus(auto, ntfy, zustand: Zustand, aktionen, jetzt: datetime, speicher
                 case Stoppen(versuch):
                     LOG.info("Sende Stopp (Versuch %d).", versuch)
                     auto.stoppe()
+                case Pausieren(start):
+                    LOG.info("Auto soll warten und ab %s laden.", start.astimezone(jetzt.tzinfo).strftime("%H:%M"))
+                    auto.lade_ab(start)
+                case Starten(versuch):
+                    LOG.info("Starte das Laden (Versuch %d).", versuch)
+                    auto.starte()
                 case Wecken():
                     LOG.info("Ladestand ist veraltet, wecke das Auto auf.")
                     auto.wecke()
@@ -139,7 +145,8 @@ class Steuerung:
                 else:
                     uhrzeit = auftrag.daten.get("bis")
                     bis = naechster_zeitpunkt(*uhrzeit, jetzt) if uhrzeit else None
-                    self.zustand, aktionen = setze_ziel(self.zustand, auftrag.daten["ziel"], bis)
+                    self.zustand, aktionen = setze_ziel(self.zustand, auftrag.daten["ziel"], bis, jetzt,
+                                                        self.konfig.limit(jetzt))
                 fehler = fuehre_aus(self.auto, self.ntfy, self.zustand, aktionen, jetzt, self.speichern)
                 if fehler:
                     auftrag.fehler = fehler[0] + " Beim nächsten Abruf wird es noch einmal versucht."
@@ -195,6 +202,7 @@ class Steuerung:
             "ziel": z.ziel,
             "bis": zeitpunkt(z.bis),
             "fertig": zeitpunkt(prognose(z, limit)) if z.ladezustand == "InProgress" else None,
+            "laedt_ab": zeitpunkt(z.start_um) if z.warten == WARTET and z.start_um > jetzt else None,
             "stopp": z.stopp,
             "stopp_wird_geprueft": z.versuche > 0 and z.stopp == "offen",
             "limits": list(konfig.limits),

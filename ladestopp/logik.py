@@ -1,5 +1,6 @@
 """Auslesen des Fahrzeugstatus und Entscheidungslogik. Kein Netzwerk, keine Uhr."""
 
+import re
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -13,6 +14,13 @@ ZIEL_TOLERANZ = timedelta(minutes=10)
 PROGNOSE_FENSTER = timedelta(minutes=90)
 MAX_VERLAUF = 20
 
+# Späteres Laden: Reserve vor der Zielzeit, denn nahe am Ziel lädt das Auto oft langsamer.
+RESERVE = timedelta(minutes=30)
+RESERVE_FAKTOR = 1.1
+MIN_WARTEN = timedelta(minutes=30)  # für weniger lohnt sich das Unterbrechen nicht
+STARTFRIST = timedelta(minutes=10)  # so lange nach der Startzeit darf das Auto von selbst beginnen
+MAX_START_VERSUCHE = 3
+
 LAEDT = "InProgress"
 ABGESTECKT = "Disconnected"
 # Werte aus charging_status_enum.py von PSA Car Controller
@@ -23,11 +31,20 @@ OFFEN = "offen"
 BESTAETIGT = "bestaetigt"
 GESCHEITERT = "gescheitert"
 
+# Späteres Laden im aktuellen Ladevorgang. Hat nichts mit dem Stopp am Limit zu tun.
+KEINE = "keine"
+GESENDET = "gesendet"  # Startzeit ans Auto geschickt, noch nicht bestätigt
+WARTET = "wartet"
+VORBEI = "vorbei"  # lädt wieder oder nicht nötig: in diesem Ladevorgang nicht noch einmal warten
+
 # Arten von Meldungen
 STOPP_BESTAETIGT = "stopp_bestaetigt"
 STOPP_FEHLGESCHLAGEN = "stopp_fehlgeschlagen"
 ABRUF_FEHLGESCHLAGEN = "abruf_fehlgeschlagen"
 ZIEL_GEFAEHRDET = "ziel_gefaehrdet"
+SPAETER_LADEN = "spaeter_laden"
+WARTEN_FEHLGESCHLAGEN = "warten_fehlgeschlagen"
+START_FEHLGESCHLAGEN = "start_fehlgeschlagen"
 
 
 class FeldFehler(Exception):
@@ -43,6 +60,7 @@ class Fahrzeugstatus:
     ladezustand: str
     eingesteckt: bool | None = None
     stand: datetime | None = None  # Zeitpunkt der Messung im Auto
+    restdauer: timedelta | None = None  # bis 100 %, nur während des Ladens
 
     @property
     def laedt(self) -> bool:
@@ -88,7 +106,17 @@ def lese_status(daten) -> Fahrzeugstatus:
         ladezustand=ladezustand,
         eingesteckt=eingesteckt if isinstance(eingesteckt, bool) else None,
         stand=_lese_zeit(strom.get("updated_at")) or _lese_zeit(strom.get("created_at")),
+        restdauer=_lese_dauer(laden.get("remaining_time")),
     )
+
+
+def _lese_dauer(wert) -> timedelta | None:
+    """'PT3H20M' -> 3:20 Stunden. Unbekanntes und 0 gelten als nicht vorhanden."""
+    treffer = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", wert) if isinstance(wert, str) else None
+    if not treffer:
+        return None
+    tage, stunden, minuten, sekunden = (int(teil or 0) for teil in treffer.groups())
+    return timedelta(days=tage, hours=stunden, minutes=minuten, seconds=sekunden) or None
 
 
 def _lese_zeit(wert) -> datetime | None:
@@ -112,6 +140,18 @@ class Stoppen:
 @dataclass(frozen=True)
 class Wecken:
     pass
+
+
+@dataclass(frozen=True)
+class Pausieren:
+    """Das Auto soll warten und um diese Zeit von selbst laden."""
+
+    start: datetime
+
+
+@dataclass(frozen=True)
+class Starten:
+    versuch: int
 
 
 @dataclass(frozen=True)
@@ -139,6 +179,16 @@ class Zustand:
     ziel: int | None = None
     bis: datetime | None = None
 
+    # Späteres Laden, damit das Ziel erst kurz vor 'bis' erreicht ist
+    warten: str = KEINE
+    start_um: datetime | None = None
+    letztes_warten: datetime | None = None
+    warte_versuche: int = 0
+    letzter_start: datetime | None = None
+    start_versuche: int = 0
+    gleiche_abrufe: int = 0  # so viele Abrufe in Folge mit demselben Ladezustand
+    minuten_pro_prozent: float | None = None
+
     # Letzter bekannter Status, für die Anzeige in der App
     ladestand: float | None = None
     ladezustand: str | None = None
@@ -153,6 +203,16 @@ class Zustand:
         self.stopp_auftrag = False
         self.gemeldet = []
         self.messpunkte = []
+        self.minuten_pro_prozent = None  # die nächste Säule kann schneller oder langsamer sein
+        self.gleiche_abrufe = 0
+        self.plane_neu()
+
+    def plane_neu(self) -> None:
+        self.warten = KEINE
+        self.start_um = self.letztes_warten = self.letzter_start = None
+        self.warte_versuche = self.start_versuche = 0
+        self.gemeldet = [a for a in self.gemeldet
+                         if a not in (SPAETER_LADEN, WARTEN_FEHLGESCHLAGEN, START_FEHLGESCHLAGEN)]
 
     def limit(self, tageslimit: int) -> int:
         return tageslimit if self.ziel is None else self.ziel
@@ -163,6 +223,7 @@ def nach_status(alt: Zustand, status: Fahrzeugstatus, tageslimit: int, jetzt: da
     neu = deepcopy(alt)
     neu.fehler_in_folge = 0
     neu.fehler = None
+    neu.gleiche_abrufe = neu.gleiche_abrufe + 1 if status.ladezustand == alt.ladezustand else 1
     neu.ladestand, neu.ladezustand, neu.stand = status.ladestand, status.ladezustand, status.stand
     aktionen = []
 
@@ -178,7 +239,9 @@ def nach_status(alt: Zustand, status: Fahrzeugstatus, tageslimit: int, jetzt: da
     neu.eingesteckt = True
     limit = neu.limit(tageslimit)
     _merke_messpunkt(neu, status)
+    _merke_tempo(neu, status)
     aktionen += _pruefe_zielzeit(neu, status, limit, jetzt)
+    aktionen += _plane_start(neu, status, limit, jetzt)
 
     if not status.laedt:
         if neu.versuche > 0:
@@ -279,6 +342,95 @@ def _pruefe_zielzeit(z: Zustand, status: Fahrzeugstatus, limit: int, jetzt: date
     return [Melden(ZIEL_GEFAEHRDET, "Zielzeit wird nicht erreicht", text)]
 
 
+# --- Späteres Laden --------------------------------------------------------
+
+
+def _merke_tempo(z: Zustand, status: Fahrzeugstatus) -> None:
+    """Minuten je Prozent aus der Angabe des Autos und der eigenen Messung, die langsamere zählt."""
+    if not status.laedt or status.ladestand >= 100:
+        return
+    werte = []
+    if status.restdauer:
+        werte.append(status.restdauer.total_seconds() / 60 / (100 - status.ladestand))
+    if ende := prognose(z, 100):
+        dauer = ende - datetime.fromisoformat(z.messpunkte[-1][0])
+        werte.append(dauer.total_seconds() / 60 / (100 - z.messpunkte[-1][1]))
+    if werte:
+        z.minuten_pro_prozent = max(werte)
+
+
+def _startzeit(z: Zustand, ladestand: float, limit: int) -> datetime:
+    dauer = timedelta(minutes=z.minuten_pro_prozent * (limit - ladestand))
+    return (z.bis - dauer * RESERVE_FAKTOR - RESERVE).replace(second=0, microsecond=0)
+
+
+def _plane_start(z: Zustand, status: Fahrzeugstatus, limit: int, jetzt: datetime) -> list:
+    """Lässt das Auto warten, wenn bis zur Zielzeit genug Luft ist. Im Zweifel wird sofort geladen."""
+    if z.stopp != OFFEN or z.versuche > 0 or z.stopp_auftrag:
+        return []
+    if z.warten == GESENDET:
+        return _pruefe_warten(z, status, jetzt)
+    if z.warten == WARTET:
+        if status.laedt:  # geplant oder von Hand gestartet
+            z.warten, z.start_um = VORBEI, None
+            return []
+        if jetzt < z.start_um + STARTFRIST:
+            return []
+        return _starte(z, status, jetzt)
+    if z.warten == VORBEI or z.bis is None or jetzt >= z.bis or status.ladestand >= limit:
+        return []
+
+    # Erst planen, wenn der Zustand zweimal gleich war: Kurz nach dem Anstecken schwankt er noch.
+    if status.ladezustand not in (LAEDT, "Stopped") or z.gleiche_abrufe < 2:
+        return []
+    if z.minuten_pro_prozent is None:
+        # Ohne Tempo keine Startzeit. Wartet das Auto schon, muss es zum Messen kurz laden.
+        return [] if status.laedt else _starte(z, status, jetzt)
+    start = _startzeit(z, status.ladestand, limit)
+    if start - jetzt < MIN_WARTEN:
+        if status.laedt:
+            z.warten = VORBEI
+            return []
+        z.warten, z.start_um = WARTET, jetzt
+        return _starte(z, status, jetzt)
+    z.warten, z.start_um = GESENDET, start
+    z.letztes_warten, z.warte_versuche = jetzt, 1
+    return [Pausieren(start)]
+
+
+def _pruefe_warten(z: Zustand, status: Fahrzeugstatus, jetzt: datetime) -> list:
+    if not status.laedt:
+        z.warten = WARTET
+        if SPAETER_LADEN in z.gemeldet:
+            return []
+        return [Melden(SPAETER_LADEN, "Auto lädt später",
+                       f"Das Laden beginnt um {z.start_um.astimezone(jetzt.tzinfo):%H:%M} Uhr, damit "
+                       f"{z.ziel} % bis {z.bis.astimezone(jetzt.tzinfo):%H:%M} Uhr erreicht sind.")]
+    if timedelta(0) <= jetzt - z.letztes_warten < PRUEFPAUSE:
+        return []
+    if z.warte_versuche < MAX_STOPP_VERSUCHE and z.start_um - jetzt >= PRUEFPAUSE:
+        z.warte_versuche += 1
+        z.letztes_warten = jetzt
+        return [Pausieren(z.start_um)]
+    z.warten, z.start_um = VORBEI, None
+    return [Melden(WARTEN_FEHLGESCHLAGEN, "Auto lädt schon jetzt",
+                   "Das spätere Laden ließ sich nicht einstellen. Am Limit wird trotzdem gestoppt.")]
+
+
+def _starte(z: Zustand, status: Fahrzeugstatus, jetzt: datetime) -> list:
+    if z.letzter_start is not None and timedelta(0) <= jetzt - z.letzter_start < PRUEFPAUSE:
+        return []
+    if z.start_versuche < MAX_START_VERSUCHE:
+        z.start_versuche += 1
+        z.letzter_start = jetzt
+        return [Starten(z.start_versuche)]
+    if START_FEHLGESCHLAGEN in z.gemeldet:
+        return []
+    return [Melden(START_FEHLGESCHLAGEN, "Laden hat nicht begonnen",
+                   f"Das Auto lädt nach {MAX_START_VERSUCHE} Startversuchen laut Status nicht "
+                   f"({status.ladestand:g} %). Bitte am Auto prüfen.")]
+
+
 # --- Aufträge aus der App --------------------------------------------------
 
 
@@ -290,19 +442,26 @@ def stopp_von_hand(alt: Zustand, jetzt: datetime):
     """'Jetzt stoppen': gilt als erster Versuch und wird beim nächsten Abruf geprüft."""
     if alt.ladezustand is not None and not alt.eingesteckt:
         raise Abgelehnt("Das Auto ist nicht angesteckt.")
+    if alt.warten == WARTET:
+        raise Abgelehnt("Das Auto lädt gerade nicht. Soll es gar nicht laden, stecke es bitte ab.")
     if alt.stopp_auftrag:
         raise Abgelehnt("Der Stopp ist schon gesendet und wird beim nächsten Abruf geprüft.")
     neu = deepcopy(alt)
     neu.stopp = OFFEN
     neu.stopp_auftrag = True
+    neu.warten, neu.start_um = VORBEI, None
     neu.versuche = 1
     neu.letzter_stopp = jetzt
     neu.gemeldet = [a for a in neu.gemeldet if a not in (STOPP_BESTAETIGT, STOPP_FEHLGESCHLAGEN)]
     return neu, [Stoppen(1)]
 
 
-def setze_ziel(alt: Zustand, ziel: int | None, bis: datetime | None):
-    """Vorgabe für diesen oder den nächsten Ladevorgang. ziel=None löscht sie."""
+def setze_ziel(alt: Zustand, ziel: int | None, bis: datetime | None, jetzt: datetime | None = None,
+               tageslimit: int = 100):
+    """Vorgabe für diesen oder den nächsten Ladevorgang. ziel=None löscht sie.
+
+    Mit Uhrzeit wird beim nächsten Abruf neu geplant. Ohne Uhrzeit lädt ein wartendes Auto sofort.
+    """
     neu = deepcopy(alt)
     neu.ziel, neu.bis = ziel, bis
     neu.gemeldet = [a for a in neu.gemeldet if a != ZIEL_GEFAEHRDET]
@@ -312,6 +471,11 @@ def setze_ziel(alt: Zustand, ziel: int | None, bis: datetime | None):
             neu.stopp = OFFEN
             neu.versuche = 0
             neu.gemeldet = [a for a in neu.gemeldet if a not in (STOPP_BESTAETIGT, STOPP_FEHLGESCHLAGEN)]
+    neu.plane_neu()
+    if bis is None and alt.warten in (GESENDET, WARTET) and (alt.ladestand or 0) < neu.limit(tageslimit):
+        neu.warten, neu.start_um = WARTET, jetzt
+        neu.start_versuche, neu.letzter_start = 1, jetzt
+        return neu, [Starten(1)]
     return neu, []
 
 

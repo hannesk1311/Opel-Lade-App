@@ -28,11 +28,11 @@ def netzwerk_gesperrt(monkeypatch):
     monkeypatch.setattr(requests.adapters.HTTPAdapter, "send", verboten)
 
 
-def antwort(level=70, status="InProgress", stand=MITTWOCH, plugged=True):
+def antwort(level=70, status="InProgress", stand=MITTWOCH, plugged=True, rest=None):
     return {"energy": [
         {"type": "Fuel", "level": 0, "charging": None},
         {"type": "Electric", "level": level, "updated_at": str(stand),
-         "charging": {"status": status, "plugged": plugged}},
+         "charging": {"status": status, "plugged": plugged, "remaining_time": rest}},
     ]}
 
 
@@ -43,7 +43,8 @@ class Fahrt:
         self.zustand = zustand or Zustand()
         self.jetzt = start
         self.stopps = 0
-        self.wecken = 0
+        self.wecken = self.starts = 0
+        self.wartezeiten = []
         self.meldungen = []
         self.stopp_fehler = self.ntfy_fehler = self.wecken_fehler = False
 
@@ -57,6 +58,12 @@ class Fahrt:
         if self.stopp_fehler:
             raise netz.NetzFehler("Zeitüberschreitung")
 
+    def lade_ab(self, zeit):
+        self.wartezeiten.append(zeit)
+
+    def starte(self):
+        self.starts += 1
+
     def wecke(self):
         self.wecken += 1
         if self.wecken_fehler:
@@ -67,9 +74,9 @@ class Fahrt:
             raise netz.NetzFehler("ntfy ist nicht erreichbar.")
         self.meldungen.append((titel, text))
 
-    def abruf(self, level=70, status="InProgress", alter=0, minuten=5, plugged=True, fehler=None):
+    def abruf(self, level=70, status="InProgress", alter=0, minuten=5, plugged=True, fehler=None, rest=None):
         stand = self.jetzt - timedelta(minutes=alter)
-        self.naechste = fehler or antwort(level, status, stand, plugged)
+        self.naechste = fehler or antwort(level, status, stand, plugged, rest)
         self.zustand = steuerung.zyklus(self, self, self.zustand, KONFIG, self.jetzt, lambda z: None)
         self.jetzt += timedelta(minutes=minuten)
 

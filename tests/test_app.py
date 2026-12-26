@@ -132,7 +132,7 @@ def test_warnung_wenn_die_zielzeit_nicht_reicht_nur_einmal():
 
 def test_keine_warnung_wenn_die_zeit_reicht():
     f = Fahrt()
-    f.zustand, _ = setze_ziel(f.zustand, 60, MITTWOCH + timedelta(hours=2))
+    f.zustand, _ = setze_ziel(f.zustand, 60, MITTWOCH + timedelta(minutes=75))
     for level in range(50, 60):
         f.abruf(level)
     assert f.meldungen == []

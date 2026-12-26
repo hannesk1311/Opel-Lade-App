@@ -75,6 +75,7 @@ public class AbrufDienst extends JobService {
     }
 
     private static String zeile(JSONObject s) throws JSONException {
+        if (!s.isNull("laedt_ab")) return "Lädt ab " + s.optString("laedt_ab");
         switch (s.optString("ladezustand")) {
             case "InProgress":
                 String text = "Lädt bis " + s.getInt("limit") + " %";

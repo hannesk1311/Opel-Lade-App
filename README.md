@@ -122,12 +122,24 @@ Uhrzeit darin ist die der Messung im Auto. Tippen öffnet die App.
 ## Bedienung
 
 - **Limit je Wochentag:** gilt dauerhaft und geht vor `config.toml` (gespeichert in `app-limits.json`).
-- **Laden auf / Fertig bis:** gilt nur für diesen oder den nächsten Ladevorgang. Das Auto lädt immer
-  sofort. Die App schätzt aus dem bisherigen Verlauf, wann es fertig ist, und meldet einmal, wenn die
-  Zielzeit nicht reicht. Nahe 100 % lädt das Auto meist langsamer, dann wird es später.
+- **Laden auf:** gilt nur für diesen oder den nächsten Ladevorgang. Ohne Uhrzeit lädt das Auto sofort.
+- **Fertig bis:** Das Auto lädt erst später, damit es kurz vor dieser Uhrzeit fertig ist (siehe unten).
+  An öffentlichen Säulen die Uhrzeit weglassen, denn durch das Warten kann der Ladevorgang dort enden.
 - **Heute voll laden:** dasselbe mit 100 %.
 - **Laden jetzt stoppen:** sofort und unabhängig vom Limit, höchstens 3 Versuche.
-- Das Programm kann Laden nur stoppen, nicht starten. Nach einem Stopp startest du selbst neu.
+- Nach einem Stopp am Limit startest du selbst neu. Von sich aus startet das Programm das Laden nur
+  beim späteren Laden.
+
+### Späteres Laden
+
+- Nach dem Anstecken lädt das Auto zuerst 5 bis 10 Minuten. Daraus und aus der Restdauer, die das Auto
+  meldet, berechnet das Programm die Startzeit: Zielzeit minus Ladedauer minus 10 % und 30 Minuten Reserve.
+- Die Startzeit wird im Auto eingestellt. Es beginnt dann auch von selbst, wenn der PC aus ist. **Die im
+  Auto programmierte Ladezeit wird dabei überschrieben.** Gestoppt wird am Ziel aber nur, wenn der PC läuft.
+- Ist weniger als 30 Minuten Luft oder klappt das Warten nicht, lädt das Auto sofort.
+- Hat das Laden 10 Minuten nach der Startzeit nicht begonnen, startet das Programm es selbst, höchstens
+  dreimal. Danach kommt die Meldung "Laden hat nicht begonnen".
+- "Heute voll laden", "Vorgabe löschen" oder ein Ziel ohne Uhrzeit starten ein wartendes Auto sofort.
 
 ## Verhalten im Detail
 
