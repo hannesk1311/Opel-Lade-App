@@ -78,6 +78,7 @@ public class AbrufDienst extends JobService {
         if (!s.isNull("laedt_ab")) return "Lädt ab " + s.optString("laedt_ab");
         switch (s.optString("ladezustand")) {
             case "InProgress":
+                if (s.optBoolean("stopp_wird_geprueft")) return "Wird gestoppt";
                 String text = "Lädt bis " + s.getInt("limit") + " %";
                 return s.isNull("fertig") ? text : text + ", etwa " + s.getString("fertig");
             case "Stopped": return "Laden gestoppt";

@@ -43,9 +43,13 @@
       <label>Laden auf
         <select id="ziel-prozent"></select>
       </label>
-      <label>Fertig bis
-        <input id="ziel-zeit" type="time">
-      </label>
+      <div class="feld" role="group" aria-labelledby="bis-titel"><span id="bis-titel">Fertig bis</span>
+        <div class="uhrzeit">
+          <select id="ziel-stunde" aria-label="Stunde"></select>
+          <span aria-hidden="true">:</span>
+          <select id="ziel-minute" aria-label="Minute"></select>
+        </div>
+      </div>
       <button>Übernehmen</button>
     </form>
     <div class="knoepfe">

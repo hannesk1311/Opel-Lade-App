@@ -19,6 +19,20 @@ function fuelleProzente(select, wert) {
     new Option(select.id ? `${w} %` : w, w, false, w === wert)));
 }
 
+const zweistellig = n => String(n).padStart(2, "0");
+
+// Zwei Listen statt <input type="time">: Dessen Uhr-Auswahl geht nicht auf jedem Handy auf.
+function fuelleUhrzeit(bis) {
+  const [stunde, minute] = bis ? bis.slice(-5).split(":") : ["", "00"];
+  const minuten = new Set([...Array(12).keys()].map(i => zweistellig(i * 5)).concat(minute));
+  $("ziel-stunde").replaceChildren(new Option("–", ""),
+    ...[...Array(24).keys()].map(i => new Option(zweistellig(i))));
+  $("ziel-minute").replaceChildren(...[...minuten].sort().map(m => new Option(m)));
+  $("ziel-stunde").value = stunde;
+  $("ziel-minute").value = minute;
+  $("ziel-minute").disabled = !stunde;
+}
+
 function zeigeHinweis(text, ruhig = false) {
   $("hinweis").hidden = !text;
   $("hinweis").textContent = text || "";
@@ -37,7 +51,8 @@ function zeige(s) {
 
   $("level").textContent = bekannt ? `${Math.round(s.ladestand)} %` : "–";
   $("fuellung").style.height = `${s.ladestand ?? 0}%`;
-  $("zustand").textContent = s.laedt_ab ? `Lädt ab ${s.laedt_ab} Uhr`
+  $("zustand").textContent = laedt && s.stopp_wird_geprueft ? "Wird gestoppt"
+    : s.laedt_ab ? `Lädt ab ${s.laedt_ab} Uhr`
     : ZUSTAENDE[s.ladezustand] || "Noch kein Status";
   $("alter").textContent = s.alter_min !== null ? `Stand ${vorMinuten(s.alter_min)}` : "";
 
@@ -61,7 +76,10 @@ function zeige(s) {
   $("ziel-text").hidden = $("ziel-loeschen").hidden = s.ziel === null;
   $("ziel-text").textContent = `Lädt auf ${s.ziel} %` + (s.bis ? `, fertig bis ${s.bis} Uhr` : "");
   $("voll").hidden = s.ziel === 100;
-  if (!$("ziel-prozent").options.length) fuelleProzente($("ziel-prozent"), s.ziel ?? s.limit);
+  if (!$("ziel-prozent").options.length) {
+    fuelleProzente($("ziel-prozent"), s.ziel ?? s.limit);
+    fuelleUhrzeit(s.bis);
+  }
 
   if (!$("tage").contains(document.activeElement)) zeigeTage(s);
 
@@ -155,11 +173,13 @@ $("abfragen").addEventListener("click", () => {
   $("abfragen").disabled = true;
   sende("abfrage");
 });
-$("voll").addEventListener("click", () => sende("ziel", { ziel: 100 }));
-$("ziel-loeschen").addEventListener("click", () => sende("ziel", { ziel: null }));
+$("ziel-stunde").addEventListener("change", () => { $("ziel-minute").disabled = !$("ziel-stunde").value; });
+$("voll").addEventListener("click", () => { fuelleUhrzeit(null); sende("ziel", { ziel: 100 }); });
+$("ziel-loeschen").addEventListener("click", () => { fuelleUhrzeit(null); sende("ziel", { ziel: null }); });
 $("ziel-form").addEventListener("submit", e => {
   e.preventDefault();
-  sende("ziel", { ziel: Number($("ziel-prozent").value), bis: $("ziel-zeit").value || null });
+  const stunde = $("ziel-stunde").value;
+  sende("ziel", { ziel: Number($("ziel-prozent").value), bis: stunde ? `${stunde}:${$("ziel-minute").value}` : null });
 });
 
 aktualisiere();

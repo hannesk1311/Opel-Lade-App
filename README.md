@@ -125,7 +125,7 @@ Uhrzeit darin ist die der Messung im Auto. Tippen öffnet die App.
 
 - **Limit je Wochentag:** gilt dauerhaft und geht vor `config.toml` (gespeichert in `app-limits.json`).
 - **Laden auf:** gilt nur für diesen oder den nächsten Ladevorgang. Ohne Uhrzeit lädt das Auto sofort.
-- **Fertig bis:** Das Auto lädt erst später, damit es kurz vor dieser Uhrzeit fertig ist (siehe unten).
+- **Fertig bis:** Stunde und Minute wählen, „–“ heißt ohne Uhrzeit. Das Auto lädt erst später, damit es kurz vor dieser Uhrzeit fertig ist (siehe unten).
   An öffentlichen Säulen die Uhrzeit weglassen, denn durch das Warten kann der Ladevorgang dort enden.
 - **Heute voll laden:** dasselbe mit 100 %.
 - **Ladestand jetzt abfragen:** weckt das Auto auf und liest nach 40 Sekunden den frischen Wert. Höchstens
