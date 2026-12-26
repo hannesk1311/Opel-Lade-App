@@ -1,0 +1,18 @@
+# Veröffentlicht die fertig signierte App, sobald ein Tag wie v1.0 hochgeladen wird.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sha256sum android/ladestopp.apk
+          gh release create "$GITHUB_REF_NAME" android/ladestopp.apk --verify-tag \
+            --title "Ladestopp ${GITHUB_REF_NAME#v}" --notes-file android/release.md
+        env:
+          GH_TOKEN: ${{ github.token }}

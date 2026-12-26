@@ -17,8 +17,17 @@ Fernbefehle übernimmt [PSA Car Controller](https://github.com/flobz/psa_car_con
 
 ## Einrichtung auf dem PC
 
-### 1. Ausprobieren ohne Auto
+### 1. Herunterladen und ausprobieren ohne Auto
 
+Nötig sind [Python](https://www.python.org/downloads/) 3.11 oder neuer und
+[Git](https://git-scm.com/downloads/win). Der Ordner ist frei wählbar, hier `D:\corsa-ladestopp`:
+
+```powershell
+git clone https://github.com/hannesk1311/Opel-Lade-App.git D:\corsa-ladestopp
+```
+```powershell
+cd D:\corsa-ladestopp; py -m venv .venv; .venv\Scripts\pip install -r requirements.txt
+```
 ```powershell
 D:\corsa-ladestopp\start.cmd --demo
 ```
@@ -34,12 +43,24 @@ py -m venv D:\psacc\.venv
 D:\psacc\.venv\Scripts\pip install psa-car-controller
 ```
 ```powershell
-cd D:\psacc; .venv\Scripts\psa-car-controller --web-conf
+Copy-Item D:\corsa-ladestopp\psacc\* D:\psacc\
+```
+```powershell
+$env:PLAYWRIGHT_BROWSERS_PATH='D:\psacc\browser'; D:\psacc\.venv\Scripts\python -m playwright install --only-shell chromium
+```
+```powershell
+D:\psacc\start.cmd
 ```
 
-Unter `http://localhost:5000` mit dem Opel-Konto anmelden. Nötig sind der SMS-Code und die
+Immer über dieses `start.cmd` starten: Direkt gestartet bedient PSA Car Controller nur eine Verbindung
+auf einmal, und schon ein offener Browser-Tab blockiert dann die Abfragen von Ladestopp.
+
+Unter `http://localhost:5000/config_login` mit dem Opel-Konto anmelden (Land: `DE`). Nötig sind der SMS-Code und die
 vierstellige PIN der Opel-App, siehe
 [Anleitung](https://github.com/flobz/psa_car_controller/blob/master/docs/Install.md).
+
+Scheitert die automatische Anmeldung, nicht mehrfach wiederholen, sondern den angebotenen Weg "Go to
+login" nehmen. `config.json` und `otp.bin` in `D:\psacc` erlauben die Fernsteuerung des Autos: nie weitergeben.
 
 Port 5000 nie nach außen freigeben: Er hat keinen Zugriffsschutz und kann auch Türen und Hupe bedienen.
 
@@ -70,14 +91,14 @@ sendet. Nicht mehrmals kurz hintereinander starten, sonst wird öfter als alle 5
 anmelden. Dann auf dem PC:
 
 ```powershell
-tailscale serve --bg 8765
+& "C:\Program Files\Tailscale\tailscale.exe" serve --bg 8765
 ```
 
 Beim ersten Mal führt ein Link zum Einschalten von HTTPS. Dabei wird der Name des PCs in einem
 öffentlichen Zertifikatsverzeichnis sichtbar. Die Adresse für die App zeigt:
 
 ```powershell
-tailscale serve status
+& "C:\Program Files\Tailscale\tailscale.exe" serve status
 ```
 
 Die Freigabe gilt nur für deine eigenen Tailscale-Geräte und übersteht Neustarts. `tailscale funnel`
@@ -85,7 +106,7 @@ nicht verwenden, das wäre öffentlich. Ausschalten: `tailscale serve reset`.
 
 ### 5. Android-App und Widget (ab Android 10)
 
-1. Auf dem Handy [ladestopp.apk](https://github.com/hannesk1311/Opel-Lade-App/raw/main/android/ladestopp.apk)
+1. Auf dem Handy [ladestopp.apk](https://github.com/hannesk1311/Opel-Lade-App/releases/latest/download/ladestopp.apk)
    laden und öffnen. Android fragt, ob die Quelle Apps installieren darf.
 2. App öffnen und die Adresse aus Schritt 4 eingeben, zum Beispiel `mein-pc.beispiel.ts.net`.
 3. Lange auf den Startbildschirm tippen, "Widgets", "Ladestopp".
@@ -95,8 +116,8 @@ Uhrzeit darin ist die der Messung im Auto. Tippen öffnet die App.
 
 ### 6. Autostart
 
-`Win + R`, `shell:startup` eingeben und dort Verknüpfungen zu `start.cmd` und zu
-`D:\psacc\.venv\Scripts\psa-car-controller.exe` ablegen (bei der zweiten "Ausführen in": `D:\psacc`).
+`Win + R`, `shell:startup` eingeben und dort Verknüpfungen zu
+`D:\psacc\start.cmd` und `D:\corsa-ladestopp\start.cmd` ablegen.
 
 ## Bedienung
 
@@ -146,7 +167,8 @@ Tests (ohne Auto und Internet) und simulierter Ablauf in Textform:
 ```
 
 `python android\baue.py` baut die App mit den Werkzeugen in `D:\android-werkzeuge`. Für ein Update
-`versionCode` in `AndroidManifest.xml` erhöhen. `android\schluessel.p12` und
+`versionCode` und `versionName` in `AndroidManifest.xml` erhöhen, `android\release.md` anpassen,
+committen und einen Tag wie `v1.1` hochladen: GitHub veröffentlicht die App dann als Release. `android\schluessel.p12` und
 `schluessel-passwort.txt` sichern und nicht weitergeben: Nur damit nimmt das Handy Updates an.
 
 ## Später: Raspberry Pi
