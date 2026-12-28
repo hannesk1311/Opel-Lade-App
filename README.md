@@ -4,6 +4,8 @@ Stoppt das Laden des Opel Corsa-e bei einem Limit (Standard 80 %, Freitag 100 %)
 Handy. Das Programm läuft auf dem PC und wird über die Android-App mit Widget bedient. Opel-Login und
 Fernbefehle übernimmt [PSA Car Controller](https://github.com/flobz/psa_car_controller).
 
+**Du willst das für dein eigenes Auto nachbauen? Start hier: [ANLEITUNG.md](ANLEITUNG.md)**
+
 ## Vor dem ersten echten Einsatz lesen
 
 - **Das Auto kennt kein "Aus", nur "jetzt laden" und "laden ab".** Ein Stopp stellt es auf "laden ab" zur
