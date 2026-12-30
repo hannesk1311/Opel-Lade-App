@@ -206,14 +206,17 @@ def test_befehle_an_psa_car_controller():
     auto.blinke()
     auto.hupe()
     auto.verriegele()
+    auto.entriegele()
     assert [(m, u.removeprefix(f"http://localhost:5000/ladestopp/{FIN}/")) for m, u, _ in sitzung.aufrufe] == [
-        ("POST", "klima"), ("POST", "licht"), ("POST", "hupe"), ("POST", "verriegeln")]
+        ("POST", "klima"), ("POST", "licht"), ("POST", "hupe"), ("POST", "verriegeln"),
+        ("POST", "entriegeln")]
 
 
 @pytest.mark.parametrize("antwort_, art, text", [
     (dict(text='{"fehler": "programme_unbekannt"}'), netz.ProgrammeUnbekannt, "Klima-Zeiten"),
     (dict(text='{"fehler": "keine_verbindung"}'), netz.NetzFehler, "keine Verbindung"),
     (dict(text='{"fehler": "nicht_gesendet"}'), netz.NetzFehler, "nicht gesendet"),
+    (dict(text='{"fehler": "unbekannter_befehl"}'), netz.NetzFehler, "starten.py neu"),
     (dict(text="<html>"), netz.NetzFehler, "kein gültiges JSON"),
     (dict(text="[]"), netz.NetzFehler, "nicht gesendet"),
 ])
@@ -248,4 +251,43 @@ def test_einstellungen_ueber_http(app):  # noqa: F811
     for falsch in ({"strompreis": -1}, {"strompreis": None}, {"klima_zeiten": ["25:00"] * 7}, {"klima_an": 1}):
         assert app.sende("/api/einstellungen", neu | falsch)[0] == 400
     assert app.sende("/api/klima", {"an": "ja"})[0] == 400
-    assert app.sende("/api/entriegeln")[0] == 404
+    assert app.sende("/api/motor-starten")[0] == 404
+
+
+@pytest.mark.parametrize("art, methode", [("verriegeln", "verriegele"), ("entriegeln", "entriegele")])
+def test_schloss_ueber_http_nur_aus_der_app(app, art, methode):  # noqa: F811
+    gesendet = []
+    setattr(app.auto, methode, lambda: gesendet.append(art))
+    assert app.anfrage("POST", f"/api/{art}", {})[0] == 403  # ohne Header der App
+    assert app.anfrage("GET", f"/api/{art}")[0] == 404
+    assert app.anfrage("POST", f"/api/{art}", {}, X_Ladestopp="1", Host="pc.netz.ts.net")[0] == 403
+    assert gesendet == []
+    assert app.sende(f"/api/{art}")[0] == 200 and gesendet == [art]
+
+
+@pytest.mark.parametrize("fehler, abrufe", [(None, [0, 100, 400]), (netz.NetzFehler("keine Verbindung"), [0, 300, 600])])
+def test_nach_dem_schloss_wird_bald_nachgesehen(fehler, abrufe):
+    lauf, gesehen = Lauf(AppEinstellungen()), []
+    status = lauf.auto.status
+    lauf.auto.status = lambda: (gesehen.append(round(lauf.zeit)), status())[1]
+
+    def entriegele():
+        if fehler:
+            raise fehler
+
+    lauf.auto.entriegele = entriegele
+
+    class Ende(BaseException):
+        pass
+
+    def hole(rest):
+        if lauf.zeit > 600:
+            raise Ende
+        if lauf.zeit == 0:
+            lauf.zeit = 55
+            return Auftrag("entriegeln")
+        lauf.zeit += rest
+
+    with pytest.raises(Ende):
+        lauf.s.laufe(monoton=lambda: lauf.zeit, hole=hole)
+    assert gesehen[:3] == abrufe

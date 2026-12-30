@@ -6,8 +6,8 @@
    Sonst nimmt sie immer das alte, und Befehle kommen bis zum Neustart nicht mehr am Auto an.
 3. /charge_hour schickt die Uhrzeit als Zahlen ans Auto, so wie /charge_now, statt als Text.
 
-Ergänzung: POST /ladestopp/<FIN>/<Befehl> für Klima, Licht, Hupe und Verriegeln. Anders als die eigenen
-Adressen von PSA Car Controller
+Ergänzung: POST /ladestopp/<FIN>/<Befehl> für Klima, Licht, Hupe, Verriegeln und Entriegeln. Anders als die
+eigenen Adressen von PSA Car Controller
 - löscht "klima" nicht die im Auto gespeicherten Klima-Zeiten: Sind sie noch unbekannt, wird erst gefragt,
 - funktioniert "hupe" (das Original übergibt den Befehl falsch und bricht ab),
 - kommt ein Fehler zurück, wenn der Befehl nicht gesendet wurde,
@@ -65,8 +65,8 @@ def fuehre_aus(client, fin, befehl, daten):
         thema, werte = "/Lights", {"action": "activate", "duration": BLINKDAUER_S}
     elif befehl == "hupe":
         thema, werte = "/Horn", {"action": "activate", "nb_horn": 1}
-    elif befehl == "verriegeln":
-        thema, werte = "/Doors", {"action": "lock"}
+    elif befehl in ("verriegeln", "entriegeln"):
+        thema, werte = "/Doors", {"action": "lock" if befehl == "verriegeln" else "unlock"}
     else:
         return "unbekannter_befehl"
     return None if client.publish(client.mqtt_request(fin, werte, thema)) else "nicht_gesendet"

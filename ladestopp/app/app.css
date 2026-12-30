@@ -193,7 +193,7 @@ button:disabled { opacity: .5; }
 
 #klima { margin-top: 1.75rem; }
 #klima.an { background: var(--waerme); border-color: var(--waerme); }
-.befehle { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; margin-top: 1rem; }
+.befehle { display: grid; grid-template-columns: repeat(2, 1fr); gap: .75rem; margin-top: 1rem; }
 .befehle button { display: grid; justify-items: center; gap: .125rem; padding: .625rem 0; font-size: .9375rem; }
 
 /* --- Laden --- */

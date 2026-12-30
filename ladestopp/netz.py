@@ -39,9 +39,11 @@ def _sende(sitzung, methode: str, url: str, ziel: str, **kwargs):
 
 
 class Auto:
-    """Die erlaubten Aufrufe an PSA Car Controller, mehr gibt es hier nicht. Aufschließen fehlt mit Absicht."""
+    """Die erlaubten Aufrufe an PSA Car Controller, mehr gibt es hier nicht."""
 
     ZIEL = "PSA Car Controller"
+    VERALTET = (f"{ZIEL} kennt diesen Befehl noch nicht. Kopiere psacc\\starten.py neu in seinen Ordner "
+                f"und starte ihn neu.")
 
     def __init__(self, basis_url: str, fin: str, sitzung=None):
         self._basis = basis_url.rstrip("/")
@@ -85,14 +87,15 @@ class Auto:
             raise NetzFehler(f"{self.ZIEL} liefert kein gültiges JSON.") from None
         except NetzFehler as fehler:
             if fehler.code in (404, 405):
-                raise NetzFehler(f"{self.ZIEL} kennt diesen Befehl noch nicht. Kopiere psacc\\starten.py neu "
-                                 f"in seinen Ordner und starte ihn neu.") from None
+                raise NetzFehler(self.VERALTET) from None
             raise
         grund = antwort.get("fehler") if isinstance(antwort, dict) else "unbekannt"
         if grund == "programme_unbekannt":
             raise ProgrammeUnbekannt("Die im Auto gespeicherten Klima-Zeiten sind noch nicht bekannt.")
         if grund == "keine_verbindung":
             raise NetzFehler(f"{self.ZIEL} hat gerade keine Verbindung zum Auto.")
+        if grund == "unbekannter_befehl":
+            raise NetzFehler(self.VERALTET)
         if grund:
             raise NetzFehler(f"{self.ZIEL} hat den Befehl nicht gesendet.")
 
@@ -107,6 +110,9 @@ class Auto:
 
     def verriegele(self) -> None:
         self._befehl("verriegeln")
+
+    def entriegele(self) -> None:
+        self._befehl("entriegeln")
 
 
 class Ntfy:
@@ -149,7 +155,10 @@ class TrockenAuto:
         LOG.info("[DRY-RUN] Würde den Befehl 'Hupen' senden.")
 
     def verriegele(self) -> None:
-        LOG.info("[DRY-RUN] Würde den Befehl 'Verriegeln' senden.")
+        LOG.info("[DRY-RUN] Würde den Befehl 'Abschließen' senden.")
+
+    def entriegele(self) -> None:
+        LOG.info("[DRY-RUN] Würde den Befehl 'Aufschließen' senden.")
 
 
 class TrockenNtfy:

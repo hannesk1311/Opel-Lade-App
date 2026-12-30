@@ -133,8 +133,8 @@ Beide Fenster (Ladestopp und PSA Car Controller) schließen, dann:
 cd D:\corsa-ladestopp; git pull; Copy-Item psacc\starten.py D:\psacc\
 ```
 
-Danach beide `start.cmd` wieder starten. Ohne die neue `starten.py` gehen Klima, Blinken, Hupen und
-Verriegeln nicht. Die Oberfläche in der App ist sofort neu. Karten öffnen und Tabellen speichern kann
+Danach beide `start.cmd` wieder starten. Ohne die neue `starten.py` gehen Klima, Blinken, Hupen,
+Abschließen und Aufschließen nicht. Die Oberfläche in der App ist sofort neu. Karten öffnen und Tabellen speichern kann
 die Android-App ab Version 1.3.
 
 ## Auto
@@ -147,8 +147,10 @@ die Android-App ab Version 1.3.
 - **Diese Klima-Zeiten bleiben erhalten:** Jeder Klimabefehl überschreibt sie im Auto. Darum fragt das
   Programm erst danach und schickt sie unverändert mit. Direkt nach dem Start von PSA Car Controller kann
   das eine Minute dauern.
-- **Blinken, Hupen, Verriegeln:** zum Wiederfinden und Abschließen. **Aufschließen fehlt mit Absicht:** Wer
-  an dein Handy kommt, käme sonst auch ins Auto.
+- **Blinken, Hupen:** zum Wiederfinden auf dem Parkplatz.
+- **Abschließen, Aufschließen:** Nach etwa einer Minute steht in der App, ob das Auto zu oder offen ist.
+  Aufschließen fragt vorher nach. **Sichere dein Handy mit einer Bildschirmsperre**, denn wer es entsperrt in der
+  Hand hat, kann damit auch das Auto öffnen. Dasselbe gilt für jedes Gerät mit deinem Tailscale-Konto und für den PC.
 - **Standort:** letzte vom Auto gemeldete Position. Ist im Auto der Privatmodus an, fehlt sie.
 
 ## Fahrtenbuch

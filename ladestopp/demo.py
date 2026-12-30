@@ -119,8 +119,12 @@ class DemoAuto:
         LOG.info("[DEMO] Auto hupt.")
 
     def verriegele(self) -> None:
-        LOG.info("[DEMO] Auto verriegelt.")
+        LOG.info("[DEMO] Auto abgeschlossen.")
         self._zu = True
+
+    def entriegele(self) -> None:
+        LOG.info("[DEMO] Auto aufgeschlossen.")
+        self._zu = False
 
 
 def baue_fahrtenbuch(jetzt: datetime, tage: int = 100) -> tuple[Fahrtenbuch, float]:

@@ -171,7 +171,7 @@ function zeigeAuto(s) {
   document.querySelectorAll("[data-tuer]").forEach(p =>
     p.classList.toggle("auf", offen.some(o => o.teil === p.dataset.tuer)));
   $("schloss").textContent = offen.length ? `${offen.map(o => o.name).join(", ")} offen`
-    : { true: "Verriegelt", false: "Nicht verriegelt" }[auto.verriegelt] || "";
+    : { true: "Abgeschlossen", false: "Nicht abgeschlossen" }[auto.verriegelt] || "";
 
   const an = klima.zustand === "an", wartet = ["startet", "stoppt"].includes(klima.zustand);
   $("wagen").classList.toggle("klima", an);
@@ -306,9 +306,12 @@ $("klima").addEventListener("click", () => schalteKlima());
 document.querySelectorAll("[data-befehl]").forEach(b => b.addEventListener("click", async () => {
   const was = b.dataset.befehl;
   if (was === "hupe" && !await frage("Das Auto hupt einmal laut.", "Hupen")) return;
+  if (was === "entriegeln" && !await frage("Auto aufschließen? Danach kann jeder einsteigen, bis es wieder abgeschlossen ist.",
+    "Aufschließen")) return;
   const a = await sende(was);
   if (a?.fertig && !a.fehler) zeigeHinweis({ licht: "Das Auto blinkt gleich 10 Sekunden lang.", hupe: "Das Auto hupt gleich.",
-    verriegeln: "Das Auto wird verriegelt. Ob es geklappt hat, steht hier nach dem nächsten Abruf." }[was], true);
+    verriegeln: "Das Auto wird abgeschlossen. Ob es geklappt hat, steht hier in etwa einer Minute.",
+    entriegeln: "Das Auto wird aufgeschlossen. Ob es geklappt hat, steht hier in etwa einer Minute." }[was], true);
 }));
 $("plan-an").addEventListener("click", () => aendereEinstellungen({ klima_an: !status.einstellungen.klima_an }));
 $("vorlauf").addEventListener("change", () => {

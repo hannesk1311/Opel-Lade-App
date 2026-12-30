@@ -112,7 +112,8 @@ class Auftrag:
     code: str | None = None  # "trotzdem": Die App darf nachfragen, ob der Befehl trotzdem gesendet werden soll
 
 
-BEFEHLE = {"licht": "blinke", "hupe": "hupe", "verriegeln": "verriegele"}
+BEFEHLE = {"licht": "blinke", "hupe": "hupe", "verriegeln": "verriegele", "entriegeln": "entriegele"}
+SCHLOSS = {"verriegeln", "entriegeln"}  # Danach wird bald nachgesehen, ob das Auto zu oder offen ist.
 
 
 class Steuerung:
@@ -170,7 +171,7 @@ class Steuerung:
             elif auftrag := hole(min(rest, klima_rest)):
                 befehl = self._letzter_befehl()
                 self.bearbeite(auftrag)
-                if self._letzter_befehl() != befehl:
+                if self._letzter_befehl() != befehl or (auftrag.art in SCHLOSS and not auftrag.fehler):
                     naechster = min(naechster, monoton() + KONTROLLE_S)
                 if auftrag.art == "abfrage" and self._abfrage_offen:
                     naechster = min(naechster, monoton() + min(ANTWORTZEIT_S, self.konfig.intervall_s))
