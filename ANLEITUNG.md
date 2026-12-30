@@ -33,48 +33,78 @@ liegen als auf `D:`, dann passe die Pfade in den Befehlen an.
 
 ## Weg B: Raspberry Pi
 
-> **Noch nicht auf einem echten Pi getestet.** Wenn etwas hakt, melde es gern als Issue.
+> Das Einrichtungsskript ist mit einem nachgestellten Pi 3 getestet, noch nicht auf einem echten Gerät. Wenn etwas
+> hakt, melde es gern als Issue.
+
+Nötig sind ein Raspberry Pi 3 oder neuer, das passende Netzteil (beim Pi 3 mit 5 V und 2,5 A), eine SD-Karte ab
+16 GB und dein WLAN oder ein Netzwerkkabel. Bildschirm und Tastatur braucht der Pi nicht.
 
 ### 1. SD-Karte
 
-Mit dem [Raspberry Pi Imager](https://www.raspberrypi.com/software/) "Raspberry Pi OS Lite (64-bit)"
-schreiben. Dabei einstellen: Name `ladestopp`, Benutzer `pi` mit eigenem Passwort, WLAN, Zeitzone
-`Europe/Berlin`, SSH einschalten. Karte einlegen, Strom anstecken, einige Minuten warten.
+Am PC den [Raspberry Pi Imager](https://www.raspberrypi.com/software/) starten:
+
+1. Dein Pi-Modell wählen, dann unter "Raspberry Pi OS (other)" das "Raspberry Pi OS Lite (64-bit)", dann die SD-Karte.
+   **Alles auf der Karte wird gelöscht.**
+2. In den Einstellungen eintragen: Name `ladestopp`, Zeitzone `Europe/Berlin`, Benutzer `pi` mit eigenem Passwort,
+   dein WLAN. Außerdem **SSH einschalten** (mit Passwort).
+3. Schreiben, Karte in den Pi stecken, Strom anschließen und etwa 5 Minuten warten.
 
 ### 2. Vom PC aus verbinden
 
-Der zweite Teil des Befehls sorgt dafür, dass du die Anmeldeseite später im Browser deines PCs öffnen
-kannst:
+```powershell
+ssh pi@ladestopp.local
+```
+
+Die Frage nach dem "fingerprint" mit `yes` beantworten, dann das Passwort eingeben (es bleibt beim Tippen
+unsichtbar). Wird der Name nicht gefunden, nimm statt `ladestopp.local` die IP-Adresse aus der Geräteliste
+deines Routers.
+
+### 3. Installieren
+
+In diesem Fenster, also auf dem Pi:
+
+```bash
+sudo apt update && sudo apt install -y git && git clone https://github.com/hannesk1311/Opel-Lade-App.git ~/corsa-ladestopp
+```
+```bash
+~/corsa-ladestopp/pi/einrichten.sh
+```
+
+Das dauert eine Weile. Am Ende steht dort, dass noch die Opel-Anmeldung und die `.env` fehlen. Je nachdem,
+ob Ladestopp bei dir schon auf einem PC lief, geht es mit 4a oder 4b weiter.
+
+### 4a. Vom PC umziehen
+
+PC und Pi dürfen **nie gleichzeitig** laufen: Beide würden das Laden steuern, und die Opel-Anmeldung könnte
+ungültig werden. Darum zuerst auf dem PC:
+
+1. Die Fenster von Ladestopp und PSA Car Controller schließen.
+2. `Win + R`, `shell:startup` eingeben und dort die beiden Verknüpfungen löschen.
+3. In einer **neuen** PowerShell am PC die Dateien kopieren (fehlende werden übersprungen):
 
 ```powershell
-ssh -L 5000:localhost:5000 pi@ladestopp.local
+cd D:\psacc; $dateien = 'config.json','otp.bin','cars.json' | Where-Object { Test-Path $_ }; scp $dateien pi@ladestopp.local:psacc/
+```
+```powershell
+cd D:\corsa-ladestopp; $dateien = '.env','zustand.json','app-limits.json','app-einstellungen.json','fahrtenbuch.db' | Where-Object { Test-Path $_ }; scp $dateien pi@ladestopp.local:corsa-ladestopp/
 ```
 
-Alle folgenden Befehle gibst du in diesem Fenster ein, also auf dem Pi.
+Damit ziehen Anmeldung, Limits, Klima-Zeiten und Fahrtenbuch mit um. Eine neue Anmeldung mit SMS-Code ist nicht
+nötig. Weiter mit Schritt 5.
 
-### 3. Programme installieren
+### 4b. Neu anmelden
 
-```bash
-sudo apt update && sudo apt install -y git python3-venv
-```
-```bash
-git clone https://github.com/hannesk1311/Opel-Lade-App.git ~/corsa-ladestopp
-```
-```bash
-cd ~/corsa-ladestopp && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-```
-```bash
-mkdir -p ~/psacc && cp ~/corsa-ladestopp/psacc/starten.py ~/psacc/ && cd ~/psacc && python3 -m venv .venv
-```
-```bash
-~/psacc/.venv/bin/pip install psa-car-controller==3.7.11
-```
+Auf dem Pi einmalig den Browser für die Anmeldung installieren, dann `exit` eingeben:
+
 ```bash
 ~/psacc/.venv/bin/python -m playwright install --with-deps --only-shell chromium
 ```
 
-### 4. Beim Opel-Konto anmelden
+Am PC neu verbinden, damit du die Anmeldeseite des Pi im Browser deines PCs öffnen kannst:
 
+```powershell
+ssh -L 5000:localhost:5000 pi@ladestopp.local
+```
 ```bash
 cd ~/psacc && .venv/bin/python starten.py --web-conf
 ```
@@ -82,9 +112,7 @@ cd ~/psacc && .venv/bin/python starten.py --web-conf
 Am PC `http://localhost:5000/config_login` öffnen, Land `DE`, dann wie in der
 [Anleitung von PSA Car Controller](https://github.com/flobz/psa_car_controller/blob/master/docs/Install.md).
 Scheitert die Anmeldung, nicht mehrfach wiederholen, sondern "Go to login" nehmen. Danach mit `Strg+C`
-beenden. (Läuft auf dem PC schon ein PSA Car Controller, beende ihn vorher, sonst ist Port 5000 belegt.)
-
-### 5. Ladestopp einstellen
+beenden. Jetzt die eigenen Daten eintragen:
 
 ```bash
 cd ~/corsa-ladestopp && cp .env.example .env && python3 -c "import secrets; print(secrets.token_hex(16))"
@@ -94,52 +122,21 @@ Die ausgegebene Zeichenfolge ist dein ntfy-Topic. Trage es zusammen mit der FIN 
 (`nano .env`, speichern mit `Strg+O`, beenden mit `Strg+X`) und abonniere dasselbe Topic in der
 ntfy-App.
 
-### 6. Beide Programme automatisch starten
+### 5. Starten
+
+Auf dem Pi das Skript noch einmal ausführen. Es startet beide Programme, auch künftig nach jedem Stromausfall:
 
 ```bash
-sudo tee /etc/systemd/system/psacc.service > /dev/null <<'END'
-[Unit]
-Description=PSA Car Controller
-Wants=network-online.target
-After=network-online.target
-
-[Service]
-User=pi
-WorkingDirectory=/home/pi/psacc
-ExecStart=/home/pi/psacc/.venv/bin/python starten.py --web-conf
-Restart=on-failure
-RestartSec=60
-
-[Install]
-WantedBy=multi-user.target
-END
-sudo tee /etc/systemd/system/ladestopp.service > /dev/null <<'END'
-[Unit]
-Description=Ladestopp
-Wants=network-online.target
-After=network-online.target psacc.service
-
-[Service]
-User=pi
-WorkingDirectory=/home/pi/corsa-ladestopp
-ExecStart=/home/pi/corsa-ladestopp/.venv/bin/python -m ladestopp
-Restart=on-failure
-RestartSec=300
-RestartPreventExitStatus=2
-
-[Install]
-WantedBy=multi-user.target
-END
-sudo systemctl daemon-reload && sudo systemctl enable --now psacc ladestopp
+~/corsa-ladestopp/pi/einrichten.sh
 ```
 
-Prüfen, ob es läuft:
+Prüfen, ob der Ladestand ankommt (beenden mit `Strg+C`):
 
 ```bash
-journalctl -u ladestopp -n 30
+journalctl -u ladestopp -n 30 -f
 ```
 
-### 7. Von unterwegs erreichen
+### 6. Von unterwegs erreichen
 
 ```bash
 curl -fsSL https://tailscale.com/install.sh | sh
@@ -151,8 +148,34 @@ sudo tailscale up
 sudo tailscale serve --bg 8765
 ```
 
-Den angezeigten Links folgen. `sudo tailscale serve status` zeigt die Adresse für die App
-(endet auf `.ts.net`). Weiter mit [Schritt 5 im README](README.md#5-android-app-und-widget-ab-android-10).
+Den angezeigten Links folgen und mit demselben Konto anmelden wie auf dem Handy. `sudo tailscale serve status`
+zeigt die Adresse für die App (endet auf `.ts.net`).
+
+**Wichtig:** Tailscale meldet Geräte nach 180 Tagen ab. Öffne darum die
+[Geräteliste](https://login.tailscale.com/admin/machines), klicke beim Pi auf die drei Punkte und wähle
+"Disable key expiry".
+
+### 7. Handy
+
+- **App noch nicht installiert:** weiter mit [Schritt 5 im README](README.md#5-android-app-und-widget-ab-android-10).
+- **Umzug vom PC:** App öffnen. Sie findet den PC nicht mehr und fragt nach der Adresse. Dort die neue eintragen. Das
+  Widget nimmt sie von selbst.
+
+### Später
+
+Update auf die neueste Version:
+
+```bash
+cd ~/corsa-ladestopp && git pull && pi/einrichten.sh
+```
+
+SD-Karten gehen irgendwann kaputt. Kopiere das Fahrtenbuch deshalb ab und zu auf den PC:
+
+```powershell
+scp pi@ladestopp.local:corsa-ladestopp/fahrtenbuch.db $HOME\fahrtenbuch-sicherung.db
+```
+
+Vor dem Ausstecken den Pi mit `sudo poweroff` herunterfahren.
 
 ## Sicherheit
 

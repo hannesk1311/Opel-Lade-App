@@ -7,6 +7,9 @@ Fernbefehle übernimmt [PSA Car Controller](https://github.com/flobz/psa_car_con
 
 **Du willst das für dein eigenes Auto nachbauen? Start hier: [ANLEITUNG.md](ANLEITUNG.md)**
 
+Statt des PCs geht auch ein Raspberry Pi, der sparsam durchläuft: [Weg B](ANLEITUNG.md#weg-b-raspberry-pi). "PC" meint im
+Folgenden das Gerät, auf dem Ladestopp läuft.
+
 ## Vor dem ersten echten Einsatz lesen
 
 - **Das Auto kennt kein "Aus", nur "jetzt laden" und "laden ab".** Ein Stopp stellt es auf "laden ab" zur
