@@ -15,6 +15,12 @@ TIMEOUT_S = 60
 class NetzFehler(Exception):
     """Netzwerkfehler mit einem Text ohne FIN und ohne ntfy-Topic."""
 
+    code: int | None = None  # HTTP-Status, wenn es einen gab
+
+
+class ProgrammeUnbekannt(NetzFehler):
+    """Jeder Klimabefehl überschreibt die im Auto gespeicherten Klima-Zeiten, und die sind noch nicht bekannt."""
+
 
 def _sende(sitzung, methode: str, url: str, ziel: str, **kwargs):
     try:
@@ -26,12 +32,14 @@ def _sende(sitzung, methode: str, url: str, ziel: str, **kwargs):
     except requests.RequestException as fehler:
         raise NetzFehler(f"Anfrage an {ziel} gescheitert ({type(fehler).__name__}).") from None
     if not antwort.ok:
-        raise NetzFehler(f"{ziel} meldet HTTP {antwort.status_code}.")
+        fehler = NetzFehler(f"{ziel} meldet HTTP {antwort.status_code}.")
+        fehler.code = antwort.status_code
+        raise fehler
     return antwort
 
 
 class Auto:
-    """Die fünf erlaubten Aufrufe an PSA Car Controller, mehr gibt es hier nicht."""
+    """Die erlaubten Aufrufe an PSA Car Controller, mehr gibt es hier nicht. Aufschließen fehlt mit Absicht."""
 
     ZIEL = "PSA Car Controller"
 
@@ -68,6 +76,38 @@ class Auto:
         if isinstance(antwort, dict) and "error" in antwort:
             raise NetzFehler(f"{self.ZIEL} lehnt das Aufwecken ab (Abruflimit erreicht).")
 
+    def _befehl(self, name: str, **daten) -> None:
+        """Befehle über die Ergänzung in psacc/starten.py. Sie meldet auch, wenn nichts gesendet wurde."""
+        try:
+            antwort = _sende(self._sitzung, "POST", f"{self._basis}/ladestopp/{self._fin}/{name}", self.ZIEL,
+                             json=daten, headers={"X-Ladestopp": "1"}).json()
+        except ValueError:
+            raise NetzFehler(f"{self.ZIEL} liefert kein gültiges JSON.") from None
+        except NetzFehler as fehler:
+            if fehler.code in (404, 405):
+                raise NetzFehler(f"{self.ZIEL} kennt diesen Befehl noch nicht. Kopiere psacc\\starten.py neu "
+                                 f"in seinen Ordner und starte ihn neu.") from None
+            raise
+        grund = antwort.get("fehler") if isinstance(antwort, dict) else "unbekannt"
+        if grund == "programme_unbekannt":
+            raise ProgrammeUnbekannt("Die im Auto gespeicherten Klima-Zeiten sind noch nicht bekannt.")
+        if grund == "keine_verbindung":
+            raise NetzFehler(f"{self.ZIEL} hat gerade keine Verbindung zum Auto.")
+        if grund:
+            raise NetzFehler(f"{self.ZIEL} hat den Befehl nicht gesendet.")
+
+    def klima(self, an: bool, trotzdem: bool = False) -> None:
+        self._befehl("klima", an=an, trotzdem=trotzdem)
+
+    def blinke(self) -> None:
+        self._befehl("licht")
+
+    def hupe(self) -> None:
+        self._befehl("hupe")
+
+    def verriegele(self) -> None:
+        self._befehl("verriegeln")
+
 
 class Ntfy:
     def __init__(self, server: str, topic: str, sitzung=None):
@@ -99,60 +139,19 @@ class TrockenAuto:
     def wecke(self) -> None:
         LOG.info("[DRY-RUN] Würde den Befehl 'Auto aufwecken' senden.")
 
+    def klima(self, an: bool, trotzdem: bool = False) -> None:
+        LOG.info("[DRY-RUN] Würde den Befehl 'Klima %s' senden.", "an" if an else "aus")
+
+    def blinke(self) -> None:
+        LOG.info("[DRY-RUN] Würde den Befehl 'Blinken' senden.")
+
+    def hupe(self) -> None:
+        LOG.info("[DRY-RUN] Würde den Befehl 'Hupen' senden.")
+
+    def verriegele(self) -> None:
+        LOG.info("[DRY-RUN] Würde den Befehl 'Verriegeln' senden.")
+
 
 class TrockenNtfy:
     def sende(self, titel: str, text: str) -> None:
         LOG.info("[DRY-RUN] Würde melden: %s - %s", titel, text)
-
-
-class DemoAuto:
-    """Erfundenes Auto für --demo: lädt, stoppt auf Befehl und fährt danach weg."""
-
-    PROZENT_PRO_STUNDE = 16  # etwa 7,4 kW bei 46 kWh
-
-    def __init__(self, uhr):
-        self._uhr = uhr
-        self._level, self._laden, self._seit = 62.0, "InProgress", uhr()
-        self._gerechnet = uhr()
-        self._ab = None
-
-    def status(self):
-        jetzt = self._uhr()
-        stunden = (jetzt - self._gerechnet).total_seconds() / 3600
-        self._gerechnet = jetzt
-        if self._ab and jetzt >= self._ab:
-            self.starte()
-        if self._laden == "InProgress":
-            self._level = min(100.0, self._level + stunden * self.PROZENT_PRO_STUNDE)
-            if self._level == 100:
-                self._wechsle("Finished")
-        elif self._laden == "Disconnected" and (jetzt - self._seit).total_seconds() > 3600:
-            self._level = 60.0
-            self._wechsle("InProgress")
-        elif self._laden != "Disconnected" and not self._ab and (jetzt - self._seit).total_seconds() > 2 * 3600:
-            self._wechsle("Disconnected")
-        rest = int((100 - self._level) / self.PROZENT_PRO_STUNDE * 60)
-        return {"energy": [{"type": "Electric", "level": int(self._level), "updated_at": str(jetzt),
-                            "charging": {"status": self._laden, "plugged": self._laden != "Disconnected",
-                                         "remaining_time": f"PT{rest // 60}H{rest % 60}M"}}]}
-
-    def _wechsle(self, laden: str) -> None:
-        self._laden, self._seit = laden, self._uhr()
-
-    def stoppe(self) -> None:
-        LOG.info("[DEMO] Laden wird gestoppt.")
-        if self._laden == "InProgress":
-            self._wechsle("Stopped")
-
-    def lade_ab(self, zeit) -> None:
-        LOG.info("[DEMO] Auto wartet und lädt ab %s.", zeit.strftime("%H:%M"))
-        self._ab = zeit
-        self._wechsle("Stopped")
-
-    def starte(self) -> None:
-        LOG.info("[DEMO] Laden beginnt.")
-        self._ab = None
-        self._wechsle("InProgress")
-
-    def wecke(self) -> None:
-        LOG.info("[DEMO] Auto wird aufgeweckt.")

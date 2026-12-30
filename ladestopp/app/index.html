@@ -10,74 +10,276 @@
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
+<svg class="symbole" aria-hidden="true">
+  <symbol id="i-auto" viewBox="0 0 24 24"><path d="M4 16.5v-4l2-5.2A2 2 0 0 1 7.900 6h8.200A2 2 0 0 1 18 7.300l2 5.200v4M4 12.500h16M4 16.500h16v2h-3v-2M7 16.500v2H4v-2M7.500 14.500h.01M16.500 14.500h.01"/></symbol>
+  <symbol id="i-laden" viewBox="0 0 24 24"><path d="M13.500 3 6 13.500h5L10.500 21 18 10.500h-5z"/></symbol>
+  <symbol id="i-fahrten" viewBox="0 0 24 24"><path d="M6 20.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM18 8.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8.500 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.500"/></symbol>
+  <symbol id="i-auswertung" viewBox="0 0 24 24"><path d="M5 20v-6M12 20V4M19 20v-9"/></symbol>
+  <symbol id="i-neu" viewBox="0 0 24 24"><path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300L20 9.300M20 4.500v4.800h-4.800"/></symbol>
+  <symbol id="i-einstellungen" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM9 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z"/></symbol>
+  <symbol id="i-licht" viewBox="0 0 24 24"><path d="M12 6c4 0 7.500 2 7.500 6s-3.500 6-7.500 6c-1.200-3.600-1.200-8.400 0-12zM8 8H3M7.500 12H3M8 16H3"/></symbol>
+  <symbol id="i-hupe" viewBox="0 0 24 24"><path d="M4 10v4h3.500L15 18.500v-13L7.500 10zM18 9.500a4 4 0 0 1 0 5"/></symbol>
+  <symbol id="i-schloss" viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></symbol>
+  <symbol id="i-zurueck" viewBox="0 0 24 24"><path d="m14.500 5-7 7 7 7"/></symbol>
+  <symbol id="i-weiter" viewBox="0 0 24 24"><path d="m9.500 5 7 7-7 7"/></symbol>
+</svg>
+
+<header class="kopf">
+  <p id="alter">Noch kein Status</p>
+  <button id="abfragen" class="nur-symbol" type="button" aria-label="Ladestand jetzt abfragen"><svg><use href="#i-neu"/></svg></button>
+  <button id="einstellungen-auf" class="nur-symbol" type="button" aria-label="Einstellungen"><svg><use href="#i-einstellungen"/></svg></button>
+</header>
+
 <main>
   <p id="hinweis" class="hinweis" role="status" hidden></p>
 
-  <section class="akku" aria-label="Ladestand">
-    <div class="saeule" aria-hidden="true">
-      <div id="fuellung" class="fuellung"></div>
-    </div>
-    <div class="werte">
-      <div id="marke" class="marke"></div>
-      <div id="marke-text" class="marke-text">
-        <strong id="marke-limit"></strong>
-        <span id="marke-zeit"></span>
-      </div>
-      <div class="stand">
-        <div id="level" class="level">–</div>
-        <div id="zustand" class="zustand">Noch kein Status</div>
-        <div id="alter" class="leise"></div>
-      </div>
-    </div>
-  </section>
-
-  <button id="stoppen" class="haupt" disabled>Laden jetzt stoppen</button>
-  <div class="knoepfe">
-    <button id="abfragen" type="button">Ladestand jetzt abfragen</button>
-  </div>
-
-  <section>
-    <h2 id="ziel-titel">Dieser Ladevorgang</h2>
-    <p id="ziel-text" class="ziel-text" hidden></p>
-    <form id="ziel-form">
-      <label>Laden auf
-        <select id="ziel-prozent"></select>
-      </label>
-      <div class="feld" role="group" aria-labelledby="bis-titel"><span id="bis-titel">Fertig bis</span>
-        <div class="uhrzeit">
-          <select id="ziel-stunde" aria-label="Stunde"></select>
-          <span aria-hidden="true">:</span>
-          <select id="ziel-minute" aria-label="Minute"></select>
+  <div id="seite-auto" class="seite">
+    <section class="akku" aria-label="Ladestand">
+      <svg id="wagen" class="wagen" viewBox="-14 14 214 373" aria-hidden="true">
+        <defs><clipPath id="umriss"><path d="M58 22C75 12 125 12 142 22C160 30 170 46 173 70L177 130C179 180 179 260 176 320C175 352 168 374 150 382C125 389 75 389 50 382C32 374 25 352 24 320C21 260 21 180 23 130L27 70C30 46 40 30 58 22Z"/></clipPath></defs>
+        <g class="tueren">
+          <path data-tuer="Driver" d="M23 154L-9 212"/><path data-tuer="Passenger" d="M177 154L209 212"/>
+          <path data-tuer="RearLeft" d="M22 236L-7 286"/><path data-tuer="RearRight" d="M178 236L207 286"/>
+          <path data-tuer="Trunk" d="M48 384H152"/>
+        </g>
+        <path class="spiegel" d="M24 140L8 146V158L24 156ZM176 140L192 146V158L176 156Z"/>
+        <g clip-path="url(#umriss)">
+          <rect class="leer" x="0" y="0" width="200" height="400"/>
+          <rect id="fuellung" class="fuellung" x="0" y="14" width="200" height="373"/>
+          <path class="linie" d="M50 124C53 84 60 54 74 34M150 124C147 84 140 54 126 34"/>
+          <path class="lampe" d="M34 48C40 36 48 30 58 27L54 40C46 44 40 50 36 58ZM166 48C160 36 152 30 142 27L146 40C154 44 160 50 164 58Z"/>
+          <path class="lampe hinten" d="M27 340C29 356 34 368 42 374L46 362C40 356 36 348 35 338ZM173 340C171 356 166 368 158 374L154 362C160 356 164 348 165 338Z"/>
+        </g>
+        <path class="glas" d="M39 144C60 122 140 122 161 144L148 180C125 170 75 170 52 180ZM54 316C80 324 120 324 146 316L155 345C125 356 75 356 45 345ZM35 158L47 188V306L35 326C32 270 32 212 35 158ZM165 158L153 188V306L165 326C168 270 168 212 165 158Z"/>
+        <path class="linie" d="M35 236H47M165 236H153"/>
+      </svg>
+      <div class="werte">
+        <div id="marke" class="marke"></div>
+        <div id="marke-text" class="marke-text"><strong id="marke-limit"></strong><span id="marke-zeit"></span></div>
+        <div class="stand">
+          <div id="level" class="level">–</div>
+          <div id="zustand" class="zustand">Noch kein Status</div>
+          <div id="reichweite" class="leise"></div>
+          <div id="schloss" class="leise"></div>
         </div>
       </div>
-      <button>Übernehmen</button>
-    </form>
-    <div class="knoepfe">
-      <button id="voll" type="button">Heute voll laden</button>
-      <button id="ziel-loeschen" type="button" hidden>Vorgabe löschen</button>
+    </section>
+
+    <button id="klima" class="haupt gross" type="button" disabled>Klimatisieren</button>
+    <p id="klima-text" class="leise"></p>
+
+    <div class="befehle">
+      <button type="button" data-befehl="licht"><svg><use href="#i-licht"/></svg>Blinken</button>
+      <button type="button" data-befehl="hupe"><svg><use href="#i-hupe"/></svg>Hupen</button>
+      <button type="button" data-befehl="verriegeln"><svg><use href="#i-schloss"/></svg>Verriegeln</button>
     </div>
-    <p class="leise">Mit Uhrzeit lädt das Auto erst später, damit es kurz vorher fertig ist. Ohne Uhrzeit lädt es sofort. An öffentlichen Säulen die Uhrzeit weglassen: Durch das Warten kann der Ladevorgang dort enden.</p>
-  </section>
 
-  <section>
-    <h2>Limit je Wochentag</h2>
-    <div id="tage" class="tage"></div>
-    <p class="leise">Bei 100 % wird nicht gestoppt.</p>
-  </section>
+    <section id="standort" hidden>
+      <h2 id="standort-titel">Standort</h2>
+      <p id="standort-text"></p>
+      <div class="knoepfe">
+        <button id="standort-karte" type="button">In Karten öffnen</button>
+        <button id="standort-name" type="button">Ort benennen</button>
+      </div>
+    </section>
 
-  <section>
-    <h2>Letzte Meldungen</h2>
-    <ul id="verlauf"></ul>
-  </section>
+    <section>
+      <div class="zeile">
+        <h2 id="plan-titel">Zur Abfahrt klimatisieren</h2>
+        <button id="plan-an" class="schalter" type="button" role="switch" aria-checked="false" aria-labelledby="plan-titel"></button>
+      </div>
+      <div id="plan" class="tage"></div>
+      <p id="plan-text" class="leise"></p>
+      <label class="nebeneinander">Beginnt vorher
+        <select id="vorlauf"><option value="10">10 Minuten</option><option value="15">15 Minuten</option><option value="20">20 Minuten</option><option value="30">30 Minuten</option><option value="45">45 Minuten</option></select>
+      </label>
+    </section>
+  </div>
+
+  <div id="seite-laden" class="seite" hidden>
+    <h1>Laden</h1>
+    <section class="riegel" aria-hidden="true">
+      <div class="riegel-balken"><div id="riegel-fuellung" class="riegel-fuellung"></div><div id="riegel-marke" class="riegel-marke"></div></div>
+      <p><strong id="riegel-stand"></strong><span id="riegel-limit"></span></p>
+    </section>
+    <button id="stoppen" class="haupt gross" disabled>Laden jetzt stoppen</button>
+
+    <section>
+      <h2 id="ziel-titel">Dieser Ladevorgang</h2>
+      <p id="ziel-text" class="ziel-text" hidden></p>
+      <form id="ziel-form">
+        <label>Laden auf
+          <select id="ziel-prozent"></select>
+        </label>
+        <div class="feld" role="group" aria-labelledby="bis-titel"><span id="bis-titel">Fertig bis</span>
+          <div class="uhrzeit">
+            <select id="ziel-stunde" aria-label="Stunde"></select>
+            <span aria-hidden="true">:</span>
+            <select id="ziel-minute" aria-label="Minute"></select>
+          </div>
+        </div>
+        <label class="haken"><input id="ziel-klima" type="checkbox" disabled> Zu dieser Uhrzeit auch klimatisieren</label>
+        <button>Übernehmen</button>
+      </form>
+      <div class="knoepfe">
+        <button id="voll" type="button">Heute voll laden</button>
+        <button id="ziel-loeschen" type="button" hidden>Vorgabe löschen</button>
+      </div>
+      <p class="leise">Mit Uhrzeit lädt das Auto erst später, damit es kurz vorher fertig ist. Ohne Uhrzeit lädt es sofort. An öffentlichen Säulen die Uhrzeit weglassen: Durch das Warten kann der Ladevorgang dort enden.</p>
+    </section>
+
+    <section>
+      <h2>Limit je Wochentag</h2>
+      <div id="tage" class="tage"></div>
+      <p class="leise">Bei 100 % wird nicht gestoppt.</p>
+    </section>
+
+    <section>
+      <h2>Letzte Meldungen</h2>
+      <ul id="verlauf" class="verlauf"></ul>
+    </section>
+  </div>
+
+  <div id="seite-fahrten" class="seite" hidden>
+    <h1>Fahrtenbuch</h1>
+    <div class="monat">
+      <button type="button" class="nur-symbol" data-monat="-1" aria-label="Voriger Monat"><svg><use href="#i-zurueck"/></svg></button>
+      <strong class="monat-name"></strong>
+      <button type="button" class="nur-symbol" data-monat="1" aria-label="Nächster Monat"><svg><use href="#i-weiter"/></svg></button>
+    </div>
+    <p id="fahrten-summe" class="summe"></p>
+    <button id="nur-offene" class="filter" type="button" aria-pressed="false" hidden></button>
+    <div id="fahrten-liste"></div>
+  </div>
+
+  <div id="seite-auswertung" class="seite" hidden>
+    <h1>Auswertung</h1>
+    <div class="monat">
+      <button type="button" class="nur-symbol" data-monat="-1" aria-label="Voriger Monat"><svg><use href="#i-zurueck"/></svg></button>
+      <strong class="monat-name"></strong>
+      <button type="button" class="nur-symbol" data-monat="1" aria-label="Nächster Monat"><svg><use href="#i-weiter"/></svg></button>
+    </div>
+    <section class="diagramm">
+      <h2>Kilometer je Tag</h2>
+      <svg id="saeulen" viewBox="0 0 350 160" role="img"></svg>
+      <p id="saeulen-text" class="leise" aria-live="polite"></p>
+      <dl id="aufteilung" class="aufteilung"></dl>
+    </section>
+    <section>
+      <h2>Verbrauch und Kosten</h2>
+      <dl id="zahlen" class="zahlen"></dl>
+      <p id="zahlen-text" class="leise"></p>
+    </section>
+    <section>
+      <h2>Ladevorgänge</h2>
+      <ul id="ladungen" class="ladungen"></ul>
+      <button id="ladungen-mehr" class="mehr" type="button">Alle anzeigen</button>
+    </section>
+    <section>
+      <h2 id="jahr-titel"></h2>
+      <div class="tabelle"><table id="jahr"></table></div>
+    </section>
+    <section>
+      <h2>Als Tabelle speichern</h2>
+      <p class="leise">Öffnet sich in Excel. Die Fahrten enthalten Kilometerstände, Orte, Art und Notiz.</p>
+      <div class="knoepfe">
+        <a class="knopf" data-export="fahrten" download>Fahrten dieses Monats</a>
+        <a class="knopf" data-export="fahrten" data-jahr download>Fahrten des Jahres</a>
+        <a class="knopf" data-export="ladungen" data-jahr download>Ladevorgänge des Jahres</a>
+      </div>
+      <p id="export-text" class="leise" hidden></p>
+    </section>
+  </div>
 </main>
 
-<dialog id="frage">
-  <p>Laden jetzt stoppen? Neu starten kannst du es danach nur selbst am Auto oder in der Opel-App.</p>
+<nav class="leiste" aria-label="Bereiche">
+  <a href="#auto"><svg><use href="#i-auto"/></svg>Auto</a>
+  <a href="#laden"><svg><use href="#i-laden"/></svg>Laden</a>
+  <a href="#fahrten"><svg><use href="#i-fahrten"/></svg>Fahrten</a>
+  <a href="#auswertung"><svg><use href="#i-auswertung"/></svg>Auswertung</a>
+</nav>
+
+<dialog id="frage" class="klein">
+  <p id="frage-text"></p>
   <form method="dialog">
-    <button value="nein">Weiterladen</button>
-    <button value="ja" class="haupt">Stoppen</button>
+    <button id="frage-nein" value="nein"></button>
+    <button id="frage-ja" value="ja" class="haupt"></button>
   </form>
 </dialog>
+
+<dialog id="abfahrt" aria-labelledby="abfahrt-titel">
+  <h2 id="abfahrt-titel"></h2>
+  <form method="dialog">
+    <div class="uhrzeit">
+      <select id="abfahrt-stunde" aria-label="Stunde"></select>
+      <span aria-hidden="true">:</span>
+      <select id="abfahrt-minute" aria-label="Minute"></select>
+    </div>
+    <label id="abfahrt-alle-feld" class="haken"><input id="abfahrt-alle" type="checkbox"> Für Montag bis Freitag übernehmen</label>
+    <div class="knoepfe"><button type="button" data-zu>Abbrechen</button><button value="ja" class="haupt">Speichern</button></div>
+  </form>
+</dialog>
+
+<dialog id="fahrt" aria-labelledby="fahrt-titel">
+  <h2 id="fahrt-titel"></h2>
+  <p id="fahrt-zeit" class="leise"></p>
+  <svg id="fahrt-strecke" class="strecke" viewBox="0 0 320 150" role="img" aria-label="Skizze der Strecke"></svg>
+  <p id="fahrt-hinweis" class="hinweis" hidden></p>
+  <div id="fahrt-zweck" class="wahl" role="group" aria-label="Art der Fahrt">
+    <button type="button" data-zweck="privat">Privat</button><button type="button" data-zweck="arbeitsweg">Arbeitsweg</button><button type="button" data-zweck="dienstlich">Dienstlich</button>
+  </div>
+  <label>Reisezweck oder Notiz
+    <input id="fahrt-notiz" type="text" maxlength="300" autocomplete="off" placeholder="Zum Beispiel Kunde und Anlass">
+  </label>
+  <dl id="fahrt-zahlen" class="zahlen"></dl>
+  <div id="fahrt-orte" class="knoepfe"></div>
+  <div class="knoepfe"><button id="fahrt-verbinden" type="button">Mit voriger Fahrt verbinden</button></div>
+  <div id="fahrt-aenderungen"></div>
+  <form method="dialog"><button class="haupt gross">Fertig</button></form>
+</dialog>
+
+<dialog id="ort" aria-labelledby="ort-titel">
+  <h2 id="ort-titel">Ort benennen</h2>
+  <p id="ort-stelle" class="leise"></p>
+  <button id="ort-karte" type="button">In Karten öffnen</button>
+  <form method="dialog">
+    <label>Name
+      <input id="ort-name" type="text" maxlength="60" autocomplete="off" placeholder="Zum Beispiel Zuhause">
+    </label>
+    <div id="ort-art" class="wahl" role="group" aria-label="Art des Ortes">
+      <button type="button" data-art="zuhause">Zuhause</button><button type="button" data-art="arbeit">Arbeit</button><button type="button" data-art="sonst">Anderer</button>
+    </div>
+    <p class="leise">Gilt im Umkreis von 200 Metern, auch für alle früheren Fahrten. Fahrten zwischen Zuhause und Arbeit zählen automatisch als Arbeitsweg.</p>
+    <div class="knoepfe"><button type="button" data-zu>Abbrechen</button><button value="ja" class="haupt">Speichern</button></div>
+  </form>
+</dialog>
+
+<dialog id="ladung" aria-labelledby="ladung-titel">
+  <h2 id="ladung-titel">Kosten eintragen</h2>
+  <p id="ladung-text" class="leise"></p>
+  <form method="dialog">
+    <label>Bezahlt in Euro
+      <input id="ladung-kosten" type="text" inputmode="decimal" autocomplete="off">
+    </label>
+    <p class="leise">Leer lassen, um mit deinem Strompreis zu rechnen.</p>
+    <div class="knoepfe"><button type="button" data-zu>Abbrechen</button><button value="ja" class="haupt">Speichern</button></div>
+  </form>
+</dialog>
+
+<dialog id="einstellungen" aria-labelledby="einstellungen-titel">
+  <h2 id="einstellungen-titel">Einstellungen</h2>
+  <form method="dialog">
+    <label>Strompreis zu Hause in Cent je kWh <input id="e-strompreis" type="text" inputmode="decimal"></label>
+    <label>Verlust beim Laden in Prozent <input id="e-ladeverlust" type="text" inputmode="decimal"></label>
+    <label>Nutzbare Akkugröße in kWh <input id="e-akku" type="text" inputmode="decimal"></label>
+    <p class="leise">46 beim Corsa-e mit 50 kWh, 51 beim Modell mit 54 kWh. Daraus werden Verbrauch und Kosten berechnet.</p>
+    <div class="knoepfe"><button type="button" data-zu>Abbrechen</button><button value="ja" class="haupt">Speichern</button></div>
+  </form>
+  <h3>Orte</h3>
+  <ul id="orte" class="orte"></ul>
+</dialog>
+
 <script src="/app.js"></script>
+<script src="/fahrten.js"></script>
 </body>
 </html>

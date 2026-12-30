@@ -1,7 +1,8 @@
 # Corsa-e Ladestopp
 
 Stoppt das Laden des Opel Corsa-e bei einem Limit (Standard 80 %, Freitag 100 %) und meldet es aufs
-Handy. Das Programm läuft auf dem PC und wird über die Android-App mit Widget bedient. Opel-Login und
+Handy. Dazu klimatisiert es das Auto zur Abfahrt vor, führt ein Fahrtenbuch und wertet Verbrauch und
+Stromkosten aus. Das Programm läuft auf dem PC und wird über die Android-App mit Widget bedient. Opel-Login und
 Fernbefehle übernimmt [PSA Car Controller](https://github.com/flobz/psa_car_controller).
 
 **Du willst das für dein eigenes Auto nachbauen? Start hier: [ANLEITUNG.md](ANLEITUNG.md)**
@@ -17,7 +18,8 @@ Fernbefehle übernimmt [PSA Car Controller](https://github.com/flobz/psa_car_con
 - **Eine Ladezeit muss im Auto eingestellt sein.** Fehlt sie, scheitert der Stopp-Befehl
   voraussichtlich mit HTTP 500.
 - **Nur eine Ladesteuerung.** Starte PSA Car Controller ohne `-c` (`--charge-control`).
-- **Der PC muss laufen und wach sein**, solange das Auto lädt.
+- **Der PC muss laufen und wach sein**, solange das Auto lädt, für das Klimatisieren nach Plan und für
+  ein genaues Fahrtenbuch.
 
 ## Einrichtung auf dem PC
 
@@ -123,14 +125,60 @@ Uhrzeit darin ist die der Messung im Auto. Tippen öffnet die App.
 `Win + R`, `shell:startup` eingeben und dort Verknüpfungen zu
 `D:\psacc\start.cmd` und `D:\corsa-ladestopp\start.cmd` ablegen.
 
-## Bedienung
+### Update von einer älteren Version
+
+Beide Fenster (Ladestopp und PSA Car Controller) schließen, dann:
+
+```powershell
+cd D:\corsa-ladestopp; git pull; Copy-Item psacc\starten.py D:\psacc\
+```
+
+Danach beide `start.cmd` wieder starten. Ohne die neue `starten.py` gehen Klima, Blinken, Hupen und
+Verriegeln nicht. Die Oberfläche in der App ist sofort neu. Karten öffnen und Tabellen speichern kann
+die Android-App ab Version 1.3.
+
+## Auto
+
+- **Klimatisieren:** heizt oder kühlt, das Auto entscheidet selbst. Eine Temperatur lässt sich nicht
+  einstellen. Ist der Akku zu leer oder eine Tür offen, lehnt das Auto ab, und der Grund steht in der App.
+- **Zur Abfahrt klimatisieren:** Abfahrtszeit je Wochentag, Beginn 10 bis 45 Minuten vorher. Klappt es
+  nicht, kommt eine Nachricht aufs Handy. Die in der Opel-App oder im Auto eingestellten Klima-Zeiten
+  gelten zusätzlich.
+- **Diese Klima-Zeiten bleiben erhalten:** Jeder Klimabefehl überschreibt sie im Auto. Darum fragt das
+  Programm erst danach und schickt sie unverändert mit. Direkt nach dem Start von PSA Car Controller kann
+  das eine Minute dauern.
+- **Blinken, Hupen, Verriegeln:** zum Wiederfinden und Abschließen. **Aufschließen fehlt mit Absicht:** Wer
+  an dein Handy kommt, käme sonst auch ins Auto.
+- **Standort:** letzte vom Auto gemeldete Position. Ist im Auto der Privatmodus an, fehlt sie.
+
+## Fahrtenbuch
+
+Jede Fahrt wird von selbst eingetragen: Zeiten, Kilometerstände, Start, Ziel, Strecke, Verbrauch und
+Außentemperatur. Du ergänzt nur, ob sie privat, dienstlich oder ein Arbeitsweg war, und eine Notiz.
+
+- **Die Kilometer sind lückenlos**, denn sie kommen vom Kilometerzähler. War der PC aus, steht die Strecke
+  als eine Fahrt mit dem Hinweis "PC war aus" im Buch.
+- **Zeiten:** Während der Fahrt wird alle 2 Minuten abgefragt. Hat das Auto den Beginn nicht gemeldet, ist er
+  geschätzt und mit `~` gekennzeichnet. Eine Fahrt endet, wenn das Auto 10 Minuten steht.
+- **Orte** benennst du selbst, der Name gilt im Umkreis von 200 Metern. Es wird keine Adresse im Internet
+  gesucht, denn dafür müssten deine Standorte an einen fremden Server. Deshalb ist die Strecke auch nur
+  eine Skizze. Erst "In Karten öffnen" übergibt einen Ort an deine Karten-App.
+- **Fahrten zwischen Zuhause und Arbeit** zählen automatisch als Arbeitsweg.
+- **Verbrauch und Kosten** sind berechnet: aus dem Ladestand (ganze Prozent), der Akkugröße und deinem
+  Strompreis. Für einzelne Ladevorgänge, etwa an öffentlichen Säulen, trägst du die echten Kosten ein.
+- **Export** als CSV-Datei für Excel, je Monat oder Jahr.
+- **Finanzamt:** Kilometerstände, Reisezweck und spätere Änderungen werden festgehalten. Das Programm ist
+  aber nicht zertifiziert, und die Datei ließe sich am PC verändern. Ob das Finanzamt es anerkennt, kläre vorher.
+- **Alles liegt nur auf dem PC** in `fahrtenbuch.db`. Sichere diese Datei regelmäßig (vorher Ladestopp beenden).
+
+## Laden
 
 - **Limit je Wochentag:** gilt dauerhaft und geht vor `config.toml` (gespeichert in `app-limits.json`).
 - **Laden auf:** gilt nur für diesen oder den nächsten Ladevorgang. Ohne Uhrzeit lädt das Auto sofort.
 - **Fertig bis:** Stunde und Minute wählen, „–“ heißt ohne Uhrzeit. Das Auto lädt erst später, damit es kurz vor dieser Uhrzeit fertig ist (siehe unten).
   An öffentlichen Säulen die Uhrzeit weglassen, denn durch das Warten kann der Ladevorgang dort enden.
 - **Heute voll laden:** dasselbe mit 100 %.
-- **Ladestand jetzt abfragen:** weckt das Auto auf und liest nach 40 Sekunden den frischen Wert. Höchstens
+- **Pfeil oben rechts:** weckt das Auto auf und liest nach 40 Sekunden den frischen Wert. Höchstens
   alle 5 Minuten, denn jedes Aufwecken braucht etwas Strom aus der 12-V-Batterie.
 - **Laden jetzt stoppen:** sofort und unabhängig vom Limit, höchstens 3 Versuche.
 - Nach einem Stopp startest du das Laden selbst neu oder stellst in der App ein höheres Ziel ein,
@@ -150,9 +198,9 @@ Uhrzeit darin ist die der Messung im Auto. Tippen öffnet die App.
 
 ## Verhalten im Detail
 
-- Der Status wird alle 5 Minuten abgefragt, egal wie oft App oder Widget geöffnet werden. Eine
+- Der Status wird alle 5 Minuten abgefragt, während einer Fahrt alle 2 Minuten, egal wie oft App oder Widget geöffnet werden. Eine
   zusätzliche Abfrage gibt es nur 45 Sekunden nach einem Befehl, um seine Wirkung zu prüfen, und über
-  "Ladestand jetzt abfragen".
+  den Pfeil oben rechts.
 - Während des Ladens meldet das Auto den Ladestand nur nach dem Aufwecken, und geweckt wird höchstens
   einmal pro Stunde. Dazwischen rechnet das Programm aus dem Ladetempo hoch. Es weckt möglichst dann,
   wenn das Limit erreicht sein müsste, und stoppt nach der Schätzung, wenn es nicht wecken darf.
@@ -189,6 +237,8 @@ Tests (ohne Auto und Internet) und simulierter Ablauf in Textform:
 ```powershell
 .venv\Scripts\python -m ladestopp --dry-run --simulation simulation\ladevorgang.json
 ```
+
+`start.cmd --demo` zeigt die App mit einem erfundenen Auto und einem gefüllten Fahrtenbuch.
 
 `python android\baue.py` baut die App mit den Werkzeugen in `D:\android-werkzeuge`. Für ein Update
 `versionCode` und `versionName` in `AndroidManifest.xml` erhöhen, `android\release.md` anpassen,

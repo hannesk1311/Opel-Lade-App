@@ -3,14 +3,16 @@
 import argparse
 import json
 import logging
+import sqlite3
 import sys
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import datetime
 from pathlib import Path
 
-from . import netz, webserver
-from .einstellungen import (KonfigFehler, lade_geheimnisse, lade_konfig, lade_zustand,
-                            mit_app_limits, schreibe_json, speichere_zustand)
+from . import demo, netz, webserver
+from .einstellungen import (AppEinstellungen, KonfigFehler, lade_app_einstellungen, lade_geheimnisse, lade_konfig,
+                            lade_zustand, mit_app_limits, schreibe_json, speichere_zustand)
+from .fahrtenbuch import Fahrtenbuch
 from .logik import Zustand
 from .steuerung import Steuerung, zyklus
 
@@ -68,8 +70,10 @@ def baue_demo(konfig) -> Steuerung:
     def uhr():
         return beginn + (datetime.now().astimezone() - beginn) * 60
 
-    return Steuerung(netz.DemoAuto(uhr), netz.TrockenNtfy(), Zustand(), replace(konfig, intervall_s=5),
-                     lambda _: None, lambda _: None, uhr, modus="demo")
+    buch, km = demo.baue_fahrtenbuch(beginn)
+    plan = AppEinstellungen(klima_an=True, klima_zeiten=("07:15",) * 5 + (None, None))
+    return Steuerung(demo.DemoAuto(uhr, km), netz.TrockenNtfy(), Zustand(), replace(konfig, intervall_s=5),
+                     lambda _: None, lambda _: None, uhr, modus="demo", buch=buch, einstellungen=plan)
 
 
 def main(argumente=None) -> int:
@@ -126,9 +130,16 @@ def baue_steuerung(konfig, fin: str, topic: str, dry_run: bool) -> Steuerung:
         return Steuerung(netz.TrockenAuto(auto.status), netz.TrockenNtfy(), Zustand(), konfig,
                          lambda _: None, lambda _: None, modus="dry-run")
     datei = ORDNER / "zustand.json"
+    try:
+        buch = Fahrtenbuch(ORDNER / "fahrtenbuch.db")
+    except sqlite3.Error as fehler:
+        raise KonfigFehler(f"fahrtenbuch.db lässt sich nicht öffnen ({type(fehler).__name__}). Benenne die Datei um, "
+                           "dann wird eine neue angelegt.") from None
     return Steuerung(auto, netz.Ntfy(konfig.ntfy_server, topic), lade_zustand(datei), konfig,
                      lambda z: speichere_zustand(datei, z),
-                     lambda limits: schreibe_json(ORDNER / "app-limits.json", limits))
+                     lambda limits: schreibe_json(ORDNER / "app-limits.json", limits), buch=buch,
+                     einstellungen=lade_app_einstellungen(ORDNER / "app-einstellungen.json"),
+                     speichere_einstellungen=lambda e: schreibe_json(ORDNER / "app-einstellungen.json", asdict(e)))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 # Ladestopp selbst einrichten – für andere Fahrer
 
-Dein Elektro-Opel soll bei 80 % aufhören zu laden und dir das aufs Handy melden? Damit geht das, auf
+Dein Elektro-Opel soll bei 80 % aufhören zu laden, zur Abfahrt warm sein und ein Fahrtenbuch führen? Damit geht das, auf
 deiner eigenen Hardware und mit deinem eigenen Opel-Konto. Niemand sonst bekommt deine Zugangsdaten.
 
 ## Zuerst lesen

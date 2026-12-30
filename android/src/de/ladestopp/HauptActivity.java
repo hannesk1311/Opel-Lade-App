@@ -1,6 +1,7 @@
 package de.ladestopp;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -15,6 +16,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.EditText;
 import android.widget.TextView;
+import android.widget.Toast;
 
 /** Zeigt die Oberfläche vom PC. Ist er nicht erreichbar, erscheint stattdessen die Einrichtung. */
 public class HauptActivity extends Activity {
@@ -46,12 +48,17 @@ public class HauptActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
+        s.setUserAgentString(s.getUserAgentString() + " Ladestopp/1.3"); // Die Seite prüft, was die App kann.
+        // Tabellen des Fahrtenbuchs speichert der Browser, er ist im selben Tailscale-Netz.
+        web.setDownloadListener((url, agent, disposition, typ, laenge) -> oeffneAussen(Uri.parse(url)));
         web.setBackgroundColor(getColor(R.color.grund));
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri ziel = r.getUrl(); // Nur die eigene Seite, nichts anderes in dieser Ansicht öffnen.
-                return !"https".equals(ziel.getScheme()) || !String.valueOf(ziel.getHost()).equals(host());
+                if ("https".equals(ziel.getScheme()) && String.valueOf(ziel.getHost()).equals(host())) return false;
+                if ("geo".equals(ziel.getScheme())) oeffneAussen(ziel);
+                return true;
             }
 
             @Override
@@ -97,6 +104,26 @@ public class HauptActivity extends Activity {
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         if (fehlgeschlagen) lade();
+    }
+
+    /** Schließt erst einen offenen Dialog, geht dann zur Startseite und beendet erst danach die App. */
+    @Override
+    public void onBackPressed() {
+        if (fehlgeschlagen || einrichtung.getVisibility() == View.VISIBLE) {
+            super.onBackPressed();
+            return;
+        }
+        web.evaluateJavascript("typeof zurueck === 'function' && zurueck()", erledigt -> {
+            if (!"true".equals(erledigt)) finish();
+        });
+    }
+
+    private void oeffneAussen(Uri ziel) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, ziel));
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "Dafür ist keine App installiert.", Toast.LENGTH_LONG).show();
+        }
     }
 
     private String host() {

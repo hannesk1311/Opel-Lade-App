@@ -1,6 +1,8 @@
 .env
 zustand.json
 app-limits.json
+app-einstellungen.json
+fahrtenbuch.db*
 *.neu
 .venv/
 __pycache__/

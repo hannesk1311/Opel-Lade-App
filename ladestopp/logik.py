@@ -221,6 +221,13 @@ class Zustand:
     ladezustand: str | None = None
     stand: datetime | None = None
     fehler: str | None = None
+
+    # Klimatisierung
+    klima_an: bool | None = None  # letzter Befehl, None: noch keiner oder schon geprüft und gescheitert
+    klima_befehl: datetime | None = None
+    klima_zum_ziel: bool = False  # zur Zielzeit 'bis' soll das Auto auch klimatisiert sein
+    klima_fuer: datetime | None = None  # diese Abfahrt ist schon erledigt
+
     messpunkte: list = field(default_factory=list)  # [ISO-Zeit, Ladestand] während des Ladens
     verlauf: list = field(default_factory=list)  # Meldungen, neueste zuletzt
 
@@ -576,13 +583,13 @@ def frage_ab(alt: Zustand, jetzt: datetime):
 
 
 def setze_ziel(alt: Zustand, ziel: int | None, bis: datetime | None, jetzt: datetime | None = None,
-               tageslimit: int = 100):
+               tageslimit: int = 100, klima: bool = False):
     """Vorgabe für diesen oder den nächsten Ladevorgang. ziel=None löscht sie.
 
     Mit Uhrzeit wird beim nächsten Abruf neu geplant. Ohne Uhrzeit lädt ein wartendes Auto sofort.
     """
     neu = deepcopy(alt)
-    neu.ziel, neu.bis = ziel, bis
+    neu.ziel, neu.bis, neu.klima_zum_ziel = ziel, bis, klima and bis is not None
     neu.gemeldet = [a for a in neu.gemeldet if a != ZIEL_GEFAEHRDET]
     if ziel is not None:
         neu.weiterladen = alt.weiterladen or (not alt.ladezeit_fremd and (alt.stopp == BESTAETIGT or alt.versuche > 0))

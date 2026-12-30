@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import re
 import tomllib
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime
@@ -14,7 +15,8 @@ LOG = logging.getLogger(__name__)
 WOCHENTAGE = ["montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag"]
 MIN_INTERVALL_MINUTEN = 5
 ZEITFELDER = ("letztes_wecken", "letzter_abruf", "letzter_stopp", "bis", "stand",
-              "start_um", "letztes_warten", "letzter_start", "ladebeginn", "letzte_abfrage")
+              "start_um", "letztes_warten", "letzter_start", "ladebeginn", "letzte_abfrage",
+              "klima_befehl", "klima_fuer")
 
 
 class KonfigFehler(Exception):
@@ -31,6 +33,55 @@ class Konfig:
 
     def limit(self, jetzt: datetime) -> int:
         return self.limits[jetzt.weekday()]
+
+
+@dataclass(frozen=True)
+class AppEinstellungen:
+    """Alles, was sich in der App unter Klima und Einstellungen ändern lässt."""
+
+    klima_an: bool = False  # Klimatisieren nach Wochenplan
+    klima_zeiten: tuple[str | None, ...] = (None,) * 7  # Abfahrt je Wochentag, zum Beispiel "07:15"
+    klima_vorlauf: int = 20  # Minuten
+    strompreis: float = 35.0  # Cent je kWh
+    ladeverlust: float = 10.0  # Prozent
+    akku_kwh: float = 46.0  # nutzbar beim Corsa-e mit 50 kWh
+
+    @staticmethod
+    def lies(daten) -> "AppEinstellungen":
+        """ValueError, wenn etwas fehlt oder nicht passt."""
+        if not isinstance(daten, dict):
+            raise ValueError("JSON-Objekt erwartet.")
+
+        def zahl(name, von, bis, text):
+            wert = daten.get(name)
+            if isinstance(wert, bool) or not isinstance(wert, (int, float)) or not von <= wert <= bis:
+                raise ValueError(f"{text} muss zwischen {von} und {bis} liegen.")
+            return wert
+
+        zeiten = daten.get("klima_zeiten")
+        if not isinstance(zeiten, (list, tuple)) or len(zeiten) != 7 \
+                or not all(z is None or ist_uhrzeit(z) for z in zeiten):
+            raise ValueError("Sieben Abfahrtszeiten im Format 07:15 erwartet.")
+        if not isinstance(daten.get("klima_an"), bool):
+            raise ValueError("klima_an muss true oder false sein.")
+        return AppEinstellungen(daten["klima_an"], tuple(zeiten), int(zahl("klima_vorlauf", 5, 60, "Der Vorlauf")),
+                                zahl("strompreis", 0, 200, "Der Strompreis"),
+                                zahl("ladeverlust", 0, 40, "Der Ladeverlust"),
+                                zahl("akku_kwh", 10, 150, "Die Akkugröße"))
+
+
+def ist_uhrzeit(wert) -> bool:
+    return isinstance(wert, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", wert) is not None
+
+
+def lade_app_einstellungen(pfad: Path) -> AppEinstellungen:
+    try:
+        return AppEinstellungen.lies(asdict(AppEinstellungen()) | json.loads(pfad.read_text(encoding="utf-8")))
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError, TypeError):
+        LOG.warning("%s ist nicht lesbar, es gelten die Standardwerte.", pfad.name)
+    return AppEinstellungen()
 
 
 def lade_konfig(pfad: Path) -> Konfig:

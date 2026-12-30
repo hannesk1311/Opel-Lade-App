@@ -1,3 +1,8 @@
+/* Barlow lehnt sich an Verkehrsschilder und Kennzeichen an. Lizenz: barlow-lizenz.txt (OFL). */
+@font-face { font-family: Barlow; font-weight: 400; src: url(/barlow-400.woff2) format("woff2"); }
+@font-face { font-family: Barlow; font-weight: 600 700; src: url(/barlow-600.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Schmal"; font-weight: 600 700; src: url(/barlow-schmal-600.woff2) format("woff2"); }
+
 :root {
   --grund: #dfe8ea;
   --flaeche: #f7fafa;
@@ -5,8 +10,15 @@
   --leise: #48626b;
   --petrol: #0b5e70;
   --leer: #c3d1d5;
+  --linie: #c3d1d5;
+  --glas: rgb(223 232 234 / .82);
+  --waerme: #ef8b4d;
   --signal: #ffd633;
   --warnung: #a3261b;
+  --privat: #007fa6;
+  --arbeitsweg: #b57200;
+  --dienstlich: #8a4a9e;
+  --offen: #7d939b;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -17,7 +29,14 @@
     --leise: #a5bec6;
     --petrol: #3fa7bd;
     --leer: #28505d;
+    --linie: #2b4f5b;
+    --glas: rgb(15 42 51 / .78);
+    --waerme: #e0793b;
     --warnung: #ffb0a6;
+    --privat: #2b9fc2;
+    --arbeitsweg: #c98a1b;
+    --dienstlich: #a76bbd;
+    --offen: #7f99a2;
   }
 }
 
@@ -27,61 +46,74 @@ body {
   margin: 0;
   background: var(--grund);
   color: var(--tinte);
-  font: 1rem/1.45 Roboto, system-ui, sans-serif;
+  font: 1rem/1.45 Barlow, Roboto, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
 }
-main {
-  max-width: 30rem;
-  margin: 0 auto;
-  padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem 3rem;
+.symbole { position: absolute; width: 0; height: 0; }
+button svg, .leiste svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
+
+/* --- Rahmen: Kopfzeile, Inhalt, Leiste unten --- */
+.kopf, main { max-width: 32rem; margin: 0 auto; padding: 0 1.25rem; }
+.kopf {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  padding-top: max(.5rem, env(safe-area-inset-top));
+  padding-right: .75rem;
+}
+.kopf p { flex: 1; margin: 0; color: var(--leise); font-size: .9375rem; }
+main { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+.leiste {
+  position: fixed;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: center;
+  padding: .375rem .5rem calc(.375rem + env(safe-area-inset-bottom));
+  background: var(--flaeche);
+  border-top: 1px solid var(--linie);
+}
+.leiste a {
+  flex: 1;
+  max-width: 8rem;
+  display: grid;
+  justify-items: center;
+  gap: .125rem;
+  padding: .375rem 0;
+  color: var(--leise);
+  font-size: .8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: .75rem;
+}
+.leiste a[aria-current] { color: var(--tinte); }
+.leiste a[aria-current] svg { color: #0f2a33; background: var(--signal); }
+.leiste svg { box-sizing: content-box; padding: .125rem 1rem; border-radius: 1rem; }
+
 section { margin-top: 2.25rem; }
-h2 { margin: 0 0 .75rem; font-size: 1.125rem; font-weight: 600; }
+h1 { margin: .5rem 0 0; font-size: 1.75rem; font-weight: 600; line-height: 1.2; }
+h2 { margin: 0 0 .75rem; font-size: 1.1875rem; font-weight: 600; }
+h3 { margin: 1.75rem 0 .5rem; font-size: 1rem; font-weight: 600; }
 p { margin: .75rem 0 0; }
-.leise { color: var(--leise); font-size: .875rem; }
+ul { margin: 0; padding: 0; list-style: none; }
+.leise { color: var(--leise); font-size: .9375rem; }
 .hinweis {
-  margin: 0;
+  margin: .5rem 0 0;
   padding: .75rem 1rem;
   border-left: 4px solid var(--warnung);
   background: var(--flaeche);
 }
 .hinweis.ruhig { border-color: var(--petrol); }
 
-/* Der Akku: Füllstand und Limit stehen auf derselben Skala wie ihre Beschriftung. */
-.akku { display: flex; gap: 1.25rem; height: 20rem; margin-top: 1rem; }
-.saeule {
-  position: relative;
-  flex: 0 0 6.5rem;
-  border-radius: 1.25rem;
-  overflow: hidden;
-  background: var(--leer);
-}
-.fuellung {
-  position: absolute;
-  inset: auto 0 0;
-  height: 0;
-  background: var(--petrol);
-  transition: height .6s ease-out;
-}
-.werte { position: relative; flex: 1; min-width: 0; }
-.marke {
-  position: absolute;
-  right: 0;
-  left: -7.75rem;            /* Säule + Abstand: Die Linie läuft durch den Akku */
-  border-top: 4px solid var(--signal);
-  transition: top .4s ease-out;
-}
-.marke.tief { right: auto; width: 6.5rem; }  /* sonst liefe sie durch den großen Ladestand */
-.marke-text { position: absolute; left: 0; right: 0; padding-top: .5rem; transition: top .4s ease-out; }
-.marke-text strong { font-size: 1.25rem; font-weight: 600; }
-.marke-text span { display: block; color: var(--leise); }
-.stand { position: absolute; bottom: 0; left: 0; right: 0; }
-.level {
-  font: 700 5rem/.95 "sans-serif-condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
-  letter-spacing: -.02em;
-}
-.zustand { margin-top: .375rem; font-size: 1.125rem; font-weight: 600; }
-
-button, select {
+/* --- Bedienelemente --- */
+button, select, input[type="text"], .knopf {
   min-height: 3rem;
   font: inherit;
   color: inherit;
@@ -89,61 +121,233 @@ button, select {
   border-radius: .625rem;
   background: var(--flaeche);
 }
-button { padding: 0 1rem; font-weight: 600; }
-button:active { transform: translateY(1px); }
+button, .knopf { padding: 0 1rem; font-weight: 600; }
+button:active, .knopf:active { transform: translateY(1px); }
 button:disabled { opacity: .5; }
 :focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
 .haupt { border-color: var(--signal); background: var(--signal); color: #0f2a33; }
-#stoppen { width: 100%; margin-top: 1.5rem; min-height: 3.5rem; font-size: 1.125rem; }
+.gross { width: 100%; min-height: 3.5rem; font-size: 1.125rem; }
+.nur-symbol { display: grid; place-items: center; width: 3rem; padding: 0; border: 0; background: none; }
+.knopf { display: grid; place-items: center; text-decoration: none; text-align: center; }
+.knoepfe { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .75rem; }
+.knoepfe > * { flex: 1 1 8.5rem; }
+.zeile { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .75rem; }
+.zeile h2 { margin: 0; }
+.schalter { position: relative; flex: none; width: 3.25rem; min-height: 2rem; padding: 0; border-radius: 1rem; background: var(--leer); }
+.schalter::after {
+  content: "";
+  position: absolute;
+  inset: .25rem auto .25rem .25rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--flaeche);
+  transition: transform .15s;
+}
+.schalter[aria-checked="true"] { background: var(--petrol); border-color: var(--petrol); }
+.schalter[aria-checked="true"]::after { transform: translateX(1.25rem); }
+.wahl { display: flex; margin-top: 1rem; }
+.wahl button { flex: 1; padding: 0 .25rem; border-radius: 0; margin-left: -1px; }
+.wahl button:first-child { border-radius: .625rem 0 0 .625rem; }
+.wahl button:last-child { border-radius: 0 .625rem .625rem 0; }
+.wahl button[aria-pressed="true"] { background: var(--petrol); border-color: var(--petrol); color: var(--flaeche); }
+@media (prefers-color-scheme: dark) { .wahl button[aria-pressed="true"] { color: #0f2a33; } }
+.haken { display: flex; align-items: center; gap: .625rem; min-height: 2.5rem; }
+.haken input { width: 1.375rem; height: 1.375rem; accent-color: var(--petrol); }
+.nebeneinander { display: flex; align-items: center; justify-content: space-between; margin-top: .75rem; color: var(--leise); }
+.nebeneinander select { padding: 0 .75rem; color: var(--tinte); }
+.uhrzeit { display: flex; align-items: baseline; gap: .25rem; }
+.uhrzeit select { flex: 1; min-width: 0; padding: 0 .375rem; }
 
+/* --- Das Auto von oben ist der Akku: Füllstand und Limit stehen auf derselben Skala. --- */
+.akku { display: flex; height: 21.5rem; margin-top: 1rem; }
+.wagen { flex: none; height: 100%; margin-left: -.75rem; overflow: visible; }
+.wagen .leer { fill: var(--leer); }
+.wagen .fuellung { fill: var(--petrol); transform-origin: 0 387px; transform: scaleY(0); transition: transform .8s ease-out; }
+.wagen .glas { fill: var(--glas); transition: fill .6s; }
+.wagen .linie { fill: none; stroke: var(--grund); stroke-width: 1.5; opacity: .55; }
+.wagen .spiegel { fill: var(--leer); }
+.wagen .lampe { fill: var(--flaeche); opacity: .85; }
+.wagen .hinten { fill: #d2574a; }
+.wagen .tueren path { display: none; fill: none; stroke: var(--warnung); stroke-width: 8; stroke-linecap: round; }
+.wagen .tueren .auf { display: inline; }
+.wagen.klima .glas { fill: var(--waerme); }
+.wagen.laedt .fuellung { animation: laden 2.4s ease-in-out infinite alternate; }
+@keyframes laden { to { opacity: .78; } }
+
+.werte { position: relative; flex: 1; min-width: 0; margin-left: .25rem; }
+.marke {
+  position: absolute;
+  right: 0;
+  left: -11.25rem;
+  border-top: 4px solid var(--signal);
+  transition: top .4s ease-out;
+}
+.marke.tief { right: auto; width: 10.5rem; }  /* sonst liefe sie durch den großen Ladestand */
+.marke-text { position: absolute; left: 0; right: 0; padding-top: .5rem; line-height: 1.3; transition: top .4s ease-out; }
+.marke-text strong { font-size: 1.1875rem; font-weight: 600; white-space: nowrap; }
+.marke-text span { display: block; color: var(--leise); }
+.stand { position: absolute; bottom: 0; left: 0; right: 0; }
+.level { font: 600 5.25rem/.85 "Barlow Schmal", "Roboto Condensed", sans-serif; letter-spacing: -.02em; }
+.level small { margin-left: .06em; font-size: .5em; letter-spacing: 0; }
+.zustand { margin-top: .625rem; font-size: 1.1875rem; font-weight: 600; line-height: 1.25; }
+
+#klima { margin-top: 1.75rem; }
+#klima.an { background: var(--waerme); border-color: var(--waerme); }
+.befehle { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; margin-top: 1rem; }
+.befehle button { display: grid; justify-items: center; gap: .125rem; padding: .625rem 0; font-size: .9375rem; }
+
+/* --- Laden --- */
+.riegel { margin-top: 1rem; }
+.riegel-balken { position: relative; height: 3rem; border-radius: .625rem; background: var(--leer); overflow: hidden; }
+.riegel-fuellung { height: 100%; width: 0; background: var(--petrol); transition: width .6s ease-out; }
+.riegel-marke { position: absolute; inset: 0 auto 0 0; border-left: 4px solid var(--signal); }
+.riegel p { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-top: .5rem; }
+.riegel strong { font-size: 1.1875rem; font-weight: 600; }
+.riegel span { color: var(--leise); text-align: right; }
+#stoppen { margin-top: 1rem; }
 #ziel-form { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
-#ziel-form label, #ziel-form .feld { color: var(--leise); font-size: .875rem; }
-#ziel-form select {
+#ziel-form > label:not(.haken), #ziel-form .feld { color: var(--leise); font-size: .9375rem; }
+#ziel-form select { margin-top: .25rem; font-size: 1.125rem; color: var(--tinte); }
+#ziel-prozent { display: block; width: 100%; padding: 0 .75rem; }
+#ziel-form .haken, #ziel-form button { grid-column: 1 / -1; }
+.ziel-text { margin: 0 0 .75rem; font-weight: 600; }
+
+.tage { display: grid; grid-template-columns: repeat(7, 1fr); gap: .375rem; }
+.tage > * { min-width: 0; text-align: center; font-size: .875rem; color: var(--leise); }
+.tage .heute { color: var(--tinte); font-weight: 600; }
+.tage select, .tage button {
+  appearance: none;
   display: block;
   width: 100%;
   margin-top: .25rem;
-  padding: 0 .75rem;
-  font-size: 1.125rem;
-  color: var(--tinte);
-}
-.uhrzeit { display: flex; align-items: baseline; gap: .25rem; }
-#ziel-form .uhrzeit select { flex: 1; min-width: 0; padding: 0 .375rem; }
-#ziel-form button { grid-column: 1 / -1; }
-.ziel-text { margin: 0 0 .75rem; font-weight: 600; }
-.knoepfe { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .75rem; }
-.knoepfe button { flex: 1; }
-
-.tage { display: grid; grid-template-columns: repeat(7, 1fr); gap: .375rem; }
-.tage label { text-align: center; font-size: .875rem; color: var(--leise); }
-.tage .heute { color: var(--tinte); font-weight: 700; }
-.tage select {
-  appearance: none;
-  width: 100%;
-  margin-top: .25rem;
   padding: 0;
+  font-size: .9375rem;
+  font-weight: 600;
   text-align: center;
   text-align-last: center;
   color: var(--tinte);
 }
-.tage .heute select { border: 2px solid var(--petrol); }
+.tage .heute select, .tage .heute button { border: 2px solid var(--petrol); }
+.tage.aus button { opacity: .5; }
 
-ul { margin: 0; padding: 0; list-style: none; }
-li + li { margin-top: 1rem; }
-li strong { font-weight: 600; }
-li time { float: right; margin-left: 1rem; color: var(--leise); font-size: .875rem; }
-li span { display: block; }
+.verlauf li + li { margin-top: 1rem; }
+.verlauf strong { font-weight: 600; }
+.verlauf time { float: right; margin-left: 1rem; color: var(--leise); font-size: .875rem; }
+.verlauf span { display: block; }
 
-dialog {
-  max-width: 22rem;
+/* --- Fahrten: jede Fahrt ist eine Strecke mit Start und Ziel --- */
+.monat { display: flex; align-items: center; justify-content: space-between; margin: .5rem -.75rem 0; }
+.monat strong { font-size: 1.1875rem; font-weight: 600; }
+.summe { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 .75rem; margin-top: .5rem; color: var(--leise); }
+.summe strong { color: var(--tinte); font: 600 3.25rem/1 "Barlow Schmal", "Roboto Condensed", sans-serif; }
+.filter { min-height: 2.5rem; margin-top: 1rem; border-radius: 1.25rem; }
+.filter[aria-pressed="true"] { background: var(--tinte); border-color: var(--tinte); color: var(--grund); }
+.tag { display: flex; justify-content: space-between; margin: 1.75rem 0 .5rem; font-size: 1rem; font-weight: 600; }
+.tag span { color: var(--leise); font-weight: 400; }
+.fahrt {
+  display: grid;
+  grid-template-columns: 3rem .75rem 1fr auto;
+  gap: .25rem .75rem;
+  width: 100%;
+  padding: .875rem 1rem;
+  text-align: left;
+  font-weight: 400;
   border: 0;
-  border-radius: 1rem;
-  padding: 1.25rem;
-  background: var(--flaeche);
-  color: var(--tinte);
+  border-radius: 0;
+  border-bottom: 1px solid var(--linie);
 }
-dialog::backdrop { background: rgb(8 24 30 / .6); }
-dialog p { margin: 0 0 1.25rem; }
-dialog form { display: flex; gap: .75rem; }
-dialog button { flex: 1; }
+.fahrt:first-of-type { border-radius: .875rem .875rem 0 0; }
+.fahrt:last-of-type { border-bottom: 0; border-radius: 0 0 .875rem .875rem; }
+.fahrt:only-of-type { border-radius: .875rem; }
+.fahrt .uhr { color: var(--leise); font-size: .9375rem; line-height: 1.5rem; }
+.fahrt .weg { grid-row: 1 / 3; grid-column: 2; position: relative; margin: .4375rem 0; border-radius: .375rem; width: .75rem; background: var(--farbe); opacity: .35; }
+.fahrt .punkte { grid-row: 1 / 3; grid-column: 2; display: flex; flex-direction: column; justify-content: space-between; margin: .4375rem 0; }
+.fahrt .punkte i { width: .75rem; height: .75rem; border-radius: 50%; background: var(--farbe); }
+.fahrt .punkte i:first-child { background: var(--flaeche); border: 3px solid var(--farbe); }
+.fahrt .platz { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; line-height: 1.5rem; }
+.fahrt .platz.ohne { color: var(--leise); font-weight: 400; }
+.fahrt .km { grid-column: 4; font-weight: 600; text-align: right; }
+.fahrt .art { grid-column: 4; color: var(--leise); font-size: .875rem; text-align: right; line-height: 1.5rem; }
+.fahrt .art.fehlt { color: var(--warnung); }
+.fahrt .notiz { grid-column: 3 / -1; color: var(--leise); font-size: .9375rem; }
+.privat { --farbe: var(--privat); } .arbeitsweg { --farbe: var(--arbeitsweg); }
+.dienstlich { --farbe: var(--dienstlich); } .offen { --farbe: var(--offen); }
+.leer-text { margin-top: 1.5rem; padding: 1.25rem; background: var(--flaeche); border-radius: .875rem; }
 
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* --- Auswertung --- */
+.diagramm { margin-top: 1.25rem; }
+#saeulen { display: block; width: 100%; overflow: visible; touch-action: pan-y; }
+#saeulen text { fill: var(--leise); font-size: 11px; }
+#saeulen .raster { stroke: var(--linie); }
+#saeulen .saeule { fill: var(--farbe); }
+#saeulen .flaeche { fill: transparent; cursor: pointer; }
+#saeulen .flaeche.gewaehlt { fill: var(--tinte); opacity: .08; }
+#saeulen-text { min-height: 1.45em; margin-top: .25rem; }
+.aufteilung, .zahlen { margin: .75rem 0 0; }
+dialog .zahlen { margin-top: 1.25rem; }
+.aufteilung div, .zahlen div { display: flex; justify-content: space-between; gap: 1rem; padding: .625rem 0; border-bottom: 1px solid var(--linie); }
+.aufteilung div:last-child, .zahlen div:last-child { border-bottom: 0; }
+.aufteilung dt::before { content: ""; display: inline-block; width: .75rem; height: .75rem; margin-right: .625rem; border-radius: 3px; background: var(--farbe); }
+dd { margin: 0; font-weight: 600; text-align: right; }
+dd small { color: var(--leise); font-size: .9375rem; font-weight: 400; }
+.zahlen dt { color: var(--leise); }
+.ladungen button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 1rem;
+  width: 100%;
+  padding: .75rem 0;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--linie);
+  border-radius: 0;
+  background: none;
+}
+.ladungen span { color: var(--leise); font-size: .9375rem; font-weight: 400; }
+.ladungen span:nth-child(even), .ladungen strong:nth-child(even) { text-align: right; }
+.ladungen strong { font-weight: 600; }
+.tabelle { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { color: var(--leise); font-size: .875rem; font-weight: 400; vertical-align: bottom; line-height: 1.2; }
+th, td { padding: .5rem 0 .5rem .5rem; text-align: right; border-bottom: 1px solid var(--linie); }
+th:first-child, td:first-child { padding-left: 0; text-align: left; }
+td:first-child button { min-height: 2rem; padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: .2em; }
+.mehr { width: 100%; margin-top: .75rem; }
+tr.summe-zeile td { border: 0; font-weight: 600; }
+
+/* --- Dialoge: kommen auf dem Handy von unten --- */
+dialog {
+  width: 100%;
+  max-width: 32rem;
+  max-height: 90dvh;
+  margin: auto auto 0;
+  border: 0;
+  border-radius: 1.25rem 1.25rem 0 0;
+  padding: 1.5rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+  background: var(--grund);
+  color: var(--tinte);
+  overscroll-behavior: contain;
+}
+dialog.klein { max-width: 22rem; margin: auto; border-radius: 1.25rem; width: calc(100% - 2.5rem); padding: 1.25rem; }
+dialog.klein form { display: flex; gap: .75rem; margin-top: 1.25rem; }
+dialog.klein button { flex: 1; }
+dialog::backdrop { background: rgb(8 24 30 / .6); }
+dialog p:first-child { margin: 0; }
+dialog h2 { font-size: 1.375rem; line-height: 1.25; margin-bottom: .25rem; }
+dialog > .leise { margin-top: 0; }
+dialog > button { margin-top: .75rem; }
+dialog label:not(.haken) { display: block; margin-top: 1rem; color: var(--leise); font-size: .9375rem; }
+dialog input[type="text"] { display: block; width: 100%; margin-top: .25rem; padding: 0 .75rem; font-size: 1.0625rem; color: var(--tinte); }
+dialog form > .gross { margin-top: 1.25rem; }
+dialog .uhrzeit { margin: 1rem 0 .5rem; font-size: 1.25rem; }
+.strecke { display: block; width: 100%; margin-top: 1rem; border-radius: .875rem; background: var(--flaeche); }
+.strecke polyline { fill: none; stroke: var(--farbe); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.strecke circle { fill: var(--farbe); }
+.strecke .start { fill: var(--flaeche); stroke: var(--farbe); stroke-width: 4; }
+.strecke text { fill: var(--leise); font-size: 13px; }
+.orte li { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--linie); padding: .375rem 0; }
+.orte button { min-height: 2.5rem; }
+#fahrt-aenderungen ul { color: var(--leise); font-size: .9375rem; }
+
+@media (min-width: 40rem) { dialog, dialog.klein { margin: auto; border-radius: 1.25rem; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

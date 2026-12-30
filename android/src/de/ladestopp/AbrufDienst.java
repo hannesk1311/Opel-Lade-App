@@ -75,6 +75,9 @@ public class AbrufDienst extends JobService {
     }
 
     private static String zeile(JSONObject s) throws JSONException {
+        JSONObject klima = s.optJSONObject("klima"), auto = s.optJSONObject("auto");
+        if (klima != null && "an".equals(klima.optString("zustand"))) return "Wird klimatisiert";
+        if (auto != null && auto.optBoolean("faehrt")) return "Unterwegs";
         if (!s.isNull("laedt_ab")) return "Lädt ab " + s.optString("laedt_ab");
         switch (s.optString("ladezustand")) {
             case "InProgress":
