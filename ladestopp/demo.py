@@ -41,7 +41,6 @@ class DemoAuto:
         self._ab = None
         self._km, self._von, self._nach = km, "Arbeit", "Zuhause"
         self._klima_seit = None
-        self._zu = True
 
     def status(self):
         jetzt = self._uhr()
@@ -59,7 +58,7 @@ class DemoAuto:
         elif self._laden != "Disconnected" and not self._ab and self._dauer(jetzt) > 2 * 3600:
             self._von, self._nach = self._nach, self._von
             self._wechsle("Disconnected")
-            self._klima_seit, self._zu, self._abfahrt_level = None, True, self._level
+            self._klima_seit, self._abfahrt_level = None, self._level
         anteil = min(self._dauer(jetzt) / self.FAHRZEIT_S, 1) if self._laden == "Disconnected" else 1
         gefahren = _km(self._von, self._nach) * anteil if self._laden == "Disconnected" else 0
         if gefahren:
@@ -78,8 +77,6 @@ class DemoAuto:
             "environment": {"air": {"temp": 3.5}},
             "kinetic": {"moving": anteil < 1},
             "ignition": {"type": "Start" if anteil < 1 else "Stop"},
-            "doors_state": {"locked_state": ["Locked" if self._zu else "Unlocked"],
-                            "opening": [{"identifier": n, "state": "Closed"} for n in ("Driver", "Passenger", "Trunk")]},
             "preconditionning": {"air_conditioning": {"status": "Enabled" if self._klima_seit else "Disabled",
                                                       "updated_at": str(jetzt)}},
         }
@@ -111,20 +108,6 @@ class DemoAuto:
     def klima(self, an: bool, trotzdem: bool = False) -> None:
         LOG.info("[DEMO] Klima %s.", "an" if an else "aus")
         self._klima_seit = self._uhr() if an else None
-
-    def blinke(self) -> None:
-        LOG.info("[DEMO] Auto blinkt.")
-
-    def hupe(self) -> None:
-        LOG.info("[DEMO] Auto hupt.")
-
-    def verriegele(self) -> None:
-        LOG.info("[DEMO] Auto abgeschlossen.")
-        self._zu = True
-
-    def entriegele(self) -> None:
-        LOG.info("[DEMO] Auto aufgeschlossen.")
-        self._zu = False
 
 
 def baue_fahrtenbuch(jetzt: datetime, tage: int = 100) -> tuple[Fahrtenbuch, float]:

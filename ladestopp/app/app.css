@@ -168,8 +168,6 @@ button:disabled { opacity: .5; }
 .wagen .spiegel { fill: var(--leer); }
 .wagen .lampe { fill: var(--flaeche); opacity: .85; }
 .wagen .hinten { fill: #d2574a; }
-.wagen .tueren path { display: none; fill: none; stroke: var(--warnung); stroke-width: 8; stroke-linecap: round; }
-.wagen .tueren .auf { display: inline; }
 .wagen.klima .glas { fill: var(--waerme); }
 .wagen.laedt .fuellung { animation: laden 2.4s ease-in-out infinite alternate; }
 @keyframes laden { to { opacity: .78; } }
@@ -193,8 +191,6 @@ button:disabled { opacity: .5; }
 
 #klima { margin-top: 1.75rem; }
 #klima.an { background: var(--waerme); border-color: var(--waerme); }
-.befehle { display: grid; grid-template-columns: repeat(2, 1fr); gap: .75rem; margin-top: 1rem; }
-.befehle button { display: grid; justify-items: center; gap: .125rem; padding: .625rem 0; font-size: .9375rem; }
 
 /* --- Laden --- */
 .riegel { margin-top: 1rem; }

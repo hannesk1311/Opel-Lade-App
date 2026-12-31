@@ -1,4 +1,4 @@
-"""Liest aus der Statusantwort alles, was nicht das Laden steuert: Kilometer, Standort, Türen, Klima.
+"""Liest aus der Statusantwort alles, was nicht das Laden steuert: Kilometer, Standort, Klima.
 
 Jedes Feld darf fehlen. Ein unerwarteter Wert ergibt None und nie einen Fehler, denn davon darf
 der Ladestopp nicht abhängen.
@@ -9,9 +9,6 @@ from datetime import datetime
 
 from .logik import _lese_zeit
 
-TUEREN = {"Driver": "Fahrertür", "Passenger": "Beifahrertür", "RearLeft": "Tür hinten links",
-          "RearRight": "Tür hinten rechts", "Trunk": "Kofferraum", "RearWindow": "Heckscheibe",
-          "RoofWindow": "Dachfenster"}
 KLIMA_AN = "Enabled"
 KLIMA_FEHLER = "Failure"
 
@@ -32,8 +29,6 @@ class Umfeld:
     temperatur: float | None = None
     faehrt: bool | None = None
     zuendung: str | None = None
-    verriegelt: bool | None = None
-    offen: tuple[str, ...] | None = None  # Schlüssel aus TUEREN, None: unbekannt
     klima: str | None = None  # Enabled, Disabled, Finished oder Failure
     klima_grund: str | None = None
     klima_zeit: datetime | None = None
@@ -71,16 +66,6 @@ def lese_umfeld(daten) -> Umfeld:
     if laenge is None or breite is None or (laenge == 0 and breite == 0):
         laenge = breite = None
 
-    schloss = _teil(daten, "doors_state", "locked_state")
-    verriegelt = None
-    if isinstance(schloss, list) and schloss:
-        verriegelt = any(s in ("Locked", "SuperLocked") for s in schloss) \
-            and not any(isinstance(s, str) and s.endswith("Unlocked") for s in schloss)
-    oeffnungen = _teil(daten, "doors_state", "opening")
-    offen = tuple(o["identifier"] for o in oeffnungen
-                  if isinstance(o, dict) and o.get("state") == "Open" and o.get("identifier") in TUEREN) \
-        if isinstance(oeffnungen, list) and oeffnungen else None
-
     modus = _teil(strom, "charging", "charging_mode")
     klima = _teil(daten, "preconditionning", "air_conditioning")
     return Umfeld(
@@ -97,7 +82,6 @@ def lese_umfeld(daten) -> Umfeld:
         temperatur=_zahl(_teil(daten, "environment", "air", "temp"), -60, 70),
         faehrt=_ja_nein(_teil(daten, "kinetic", "moving")),
         zuendung=_text(_teil(daten, "ignition", "type")),
-        verriegelt=verriegelt, offen=offen,
         klima=_text(_teil(klima, "status")),
         klima_grund=_text(_teil(klima, "failure_cause")),
         klima_zeit=_lese_zeit(_teil(klima, "updated_at")) or _lese_zeit(_teil(klima, "created_at")),

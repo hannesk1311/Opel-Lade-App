@@ -102,18 +102,6 @@ class Auto:
     def klima(self, an: bool, trotzdem: bool = False) -> None:
         self._befehl("klima", an=an, trotzdem=trotzdem)
 
-    def blinke(self) -> None:
-        self._befehl("licht")
-
-    def hupe(self) -> None:
-        self._befehl("hupe")
-
-    def verriegele(self) -> None:
-        self._befehl("verriegeln")
-
-    def entriegele(self) -> None:
-        self._befehl("entriegeln")
-
 
 class Ntfy:
     def __init__(self, server: str, topic: str, sitzung=None):
@@ -147,18 +135,6 @@ class TrockenAuto:
 
     def klima(self, an: bool, trotzdem: bool = False) -> None:
         LOG.info("[DRY-RUN] Würde den Befehl 'Klima %s' senden.", "an" if an else "aus")
-
-    def blinke(self) -> None:
-        LOG.info("[DRY-RUN] Würde den Befehl 'Blinken' senden.")
-
-    def hupe(self) -> None:
-        LOG.info("[DRY-RUN] Würde den Befehl 'Hupen' senden.")
-
-    def verriegele(self) -> None:
-        LOG.info("[DRY-RUN] Würde den Befehl 'Abschließen' senden.")
-
-    def entriegele(self) -> None:
-        LOG.info("[DRY-RUN] Würde den Befehl 'Aufschließen' senden.")
 
 
 class TrockenNtfy:

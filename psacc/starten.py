@@ -6,10 +6,8 @@
    Sonst nimmt sie immer das alte, und Befehle kommen bis zum Neustart nicht mehr am Auto an.
 3. /charge_hour schickt die Uhrzeit als Zahlen ans Auto, so wie /charge_now, statt als Text.
 
-Ergänzung: POST /ladestopp/<FIN>/<Befehl> für Klima, Licht, Hupe, Verriegeln und Entriegeln. Anders als die
-eigenen Adressen von PSA Car Controller
-- löscht "klima" nicht die im Auto gespeicherten Klima-Zeiten: Sind sie noch unbekannt, wird erst gefragt,
-- funktioniert "hupe" (das Original übergibt den Befehl falsch und bricht ab),
+Ergänzung: POST /ladestopp/<FIN>/klima. Anders als die eigene Adresse von PSA Car Controller
+- löscht sie nicht die im Auto gespeicherten Klima-Zeiten: Sind sie noch unbekannt, wird erst gefragt,
 - kommt ein Fehler zurück, wenn der Befehl nicht gesendet wurde,
 - können fremde Webseiten im Browser dieses PCs die Befehle nicht auslösen (eigener Header nötig).
 """
@@ -44,32 +42,23 @@ _aendere_ladezeit = RemoteClient.change_charge_hour
 RemoteClient.change_charge_hour = lambda self, vin, hour, minute: _aendere_ladezeit(self, vin, int(hour), int(minute))
 web_app.run_simple = partial(web_app.run_simple, threaded=True)
 
-BLINKDAUER_S = 10
-
 
 def fuehre_aus(client, fin, befehl, daten):
     """Liefert None oder den Grund, warum nichts gesendet wurde."""
     if client.mqtt_client is None or not client.mqtt_client.is_connected():
         return "keine_verbindung"
-    if befehl == "klima":
-        programme = client.precond_programs.get(fin)
-        if programme is None and not daten.get("trotzdem"):
-            try:
-                client.wakeup(fin)  # Das Auto antwortet mit seinem Zustand, darin stehen die Klima-Zeiten.
-            except RateLimitException:
-                pass
-            return "programme_unbekannt"
-        thema, werte = "/ThermalPrecond", {"asap": "activate" if daten.get("an") else "deactivate",
-                                           "programs": programme or DEFAULT_PRECONDITIONING_PROGRAM}
-    elif befehl == "licht":
-        thema, werte = "/Lights", {"action": "activate", "duration": BLINKDAUER_S}
-    elif befehl == "hupe":
-        thema, werte = "/Horn", {"action": "activate", "nb_horn": 1}
-    elif befehl in ("verriegeln", "entriegeln"):
-        thema, werte = "/Doors", {"action": "lock" if befehl == "verriegeln" else "unlock"}
-    else:
+    if befehl != "klima":
         return "unbekannter_befehl"
-    return None if client.publish(client.mqtt_request(fin, werte, thema)) else "nicht_gesendet"
+    programme = client.precond_programs.get(fin)
+    if programme is None and not daten.get("trotzdem"):
+        try:
+            client.wakeup(fin)  # Das Auto antwortet mit seinem Zustand, darin stehen die Klima-Zeiten.
+        except RateLimitException:
+            pass
+        return "programme_unbekannt"
+    werte = {"asap": "activate" if daten.get("an") else "deactivate",
+             "programs": programme or DEFAULT_PRECONDITIONING_PROGRAM}
+    return None if client.publish(client.mqtt_request(fin, werte, "/ThermalPrecond")) else "nicht_gesendet"
 
 
 def nimm_befehl_an(fin, befehl):

@@ -13,7 +13,7 @@ from .fahrtenbuch import Fahrtenbuch
 from .logik import (WARTET, Abgelehnt, FeldFehler, Melden, Pausieren, Starten, Stoppen,
                     Verschieben, Wecken, Zustand, frage_ab, lese_status, merke_meldung, nach_fehler, nach_status,
                     prognose, setze_ziel, stopp_von_hand)
-from .umfeld import TUEREN, Umfeld, lese_umfeld
+from .umfeld import Umfeld, lese_umfeld
 
 LOG = logging.getLogger(__name__)
 ANTWORTZEIT_S = 40  # so lange braucht das Auto nach dem Aufwecken für frische Werte
@@ -105,15 +105,11 @@ def naechster_zeitpunkt(stunde: int, minute: int, jetzt: datetime) -> datetime:
 class Auftrag:
     """Ein Auftrag aus der App. Der Webserver wartet auf 'fertig'."""
 
-    art: str  # "stopp", "ziel", "limits", "abfrage", "einstellungen", "klima" oder ein Name aus BEFEHLE
+    art: str  # "stopp", "ziel", "limits", "abfrage", "einstellungen" oder "klima"
     daten: dict = field(default_factory=dict)
     fertig: threading.Event = field(default_factory=threading.Event)
     fehler: str | None = None
     code: str | None = None  # "trotzdem": Die App darf nachfragen, ob der Befehl trotzdem gesendet werden soll
-
-
-BEFEHLE = {"licht": "blinke", "hupe": "hupe", "verriegeln": "verriegele", "entriegeln": "entriegele"}
-SCHLOSS = {"verriegeln", "entriegeln"}  # Danach wird bald nachgesehen, ob das Auto zu oder offen ist.
 
 
 class Steuerung:
@@ -171,7 +167,7 @@ class Steuerung:
             elif auftrag := hole(min(rest, klima_rest)):
                 befehl = self._letzter_befehl()
                 self.bearbeite(auftrag)
-                if self._letzter_befehl() != befehl or (auftrag.art in SCHLOSS and not auftrag.fehler):
+                if self._letzter_befehl() != befehl:
                     naechster = min(naechster, monoton() + KONTROLLE_S)
                 if auftrag.art == "abfrage" and self._abfrage_offen:
                     naechster = min(naechster, monoton() + min(ANTWORTZEIT_S, self.konfig.intervall_s))
@@ -279,14 +275,10 @@ class Steuerung:
                 self.einstellungen = auftrag.daten["einstellungen"]
                 self._klima_versuche, self._klima_pause_bis = 0, None
                 self.speichere_einstellungen(self.einstellungen)
-            elif auftrag.art == "klima" or auftrag.art in BEFEHLE:
+            elif auftrag.art == "klima":
                 if self._faehrt_gerade(jetzt):
                     raise Abgelehnt("Das Auto fährt gerade.")
-                if auftrag.art == "klima":
-                    self._klima_von_hand(auftrag, jetzt)
-                else:
-                    LOG.info("Sende Befehl: %s.", auftrag.art)
-                    getattr(self.auto, BEFEHLE[auftrag.art])()
+                self._klima_von_hand(auftrag, jetzt)
             else:
                 if auftrag.art == "abfrage":
                     self.zustand, aktionen = frage_ab(self.zustand, jetzt)
@@ -378,8 +370,7 @@ class Steuerung:
         u = u or Umfeld()
         return {
             "auto": {
-                "km": u.km, "reichweite": u.reichweite, "temperatur": u.temperatur, "verriegelt": u.verriegelt,
-                "offen": None if u.offen is None else [{"teil": o, "name": TUEREN[o]} for o in u.offen],
+                "km": u.km, "reichweite": u.reichweite, "temperatur": u.temperatur,
                 "faehrt": bool(u.faehrt), "standort": standort, "fahrt": fahrt,
             },
             "klima": {

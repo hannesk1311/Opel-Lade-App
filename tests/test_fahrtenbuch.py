@@ -297,11 +297,10 @@ def test_anstecken_ohne_laden_und_rekuperation_zaehlen_nicht():
 @pytest.mark.parametrize("daten", [None, [], {}, {"energy": 5}, {"energy": [None]}, {"last_position": []},
                                    {"last_position": {"geometry": {"coordinates": [None, None, None]}}},
                                    {"last_position": {"geometry": {"coordinates": [0, 0]}}},
-                                   {"doors_state": {"locked_state": [], "opening": [5]}},
                                    {"timed_odometer": {"mileage": "viel"}}, {"kinetic": {"moving": "ja"}}])
 def test_umfeld_vertraegt_alles(daten):
     u = lese_umfeld(daten)
-    assert u.km is None and u.breite is None and u.faehrt is None and u.verriegelt is None
+    assert u.km is None and u.breite is None and u.faehrt is None
 
 
 def test_umfeld_auslesen():
@@ -309,11 +308,8 @@ def test_umfeld_auslesen():
         "timed_odometer": {"mileage": 1234.5, "updated_at": "2026-01-07 09:00:00+00:00"},
         "last_position": {"geometry": {"coordinates": [8.4, 49.9, 90]}, "properties": {"updated_at": None}},
         "environment": {"air": {"temp": -3.5}}, "kinetic": {"moving": False}, "ignition": {"type": "Stop"},
-        "doors_state": {"locked_state": ["Locked", "CargoDoorsUnlocked"],
-                        "opening": [{"identifier": "Trunk", "state": "Open"}, {"identifier": "Driver", "state": "Closed"}]},
         "preconditionning": {"air_conditioning": {"status": "Failure", "failure_cause": "LowBattery"}}})
     assert (u.km, u.breite, u.laenge, u.temperatur) == (1234.5, 49.9, 8.4, -3.5)
-    assert u.verriegelt is False and u.offen == ("Trunk",)
     assert (u.level, u.laden, u.klima, u.klima_grund) == (70, "InProgress", "Failure", "LowBattery")
 
 

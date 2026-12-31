@@ -16,7 +16,7 @@ from urllib.parse import parse_qs
 
 from .einstellungen import AppEinstellungen, ist_limit
 from .fahrtenbuch import ORTSARTEN, ZWECKE, Unbekannt
-from .steuerung import BEFEHLE, Auftrag, Steuerung
+from .steuerung import Auftrag, Steuerung
 
 LOG = logging.getLogger(__name__)
 APP = Path(__file__).resolve().parent / "app"
@@ -32,8 +32,7 @@ DATEIEN = {
 
 
 # Aufträge für den Hauptthread und Änderungen am Fahrtenbuch, die sofort ausgeführt werden.
-AUFTRAEGE = {"/api/stopp", "/api/abfrage", "/api/ziel", "/api/limits", "/api/einstellungen", "/api/klima",
-             *(f"/api/{name}" for name in BEFEHLE)}
+AUFTRAEGE = {"/api/stopp", "/api/abfrage", "/api/ziel", "/api/limits", "/api/einstellungen", "/api/klima"}
 BUCH = {"/api/fahrt", "/api/fahrt-verbinden", "/api/ladung", "/api/ort", "/api/ort-loeschen"}
 
 
@@ -63,8 +62,6 @@ def lese_auftrag(pfad: str, daten) -> Auftrag:
         if not isinstance(an, bool) or not isinstance(trotzdem, bool):
             raise Ungueltig("Klima an oder aus erwartet.")
         return Auftrag("klima", {"an": an, "trotzdem": trotzdem})
-    if pfad.removeprefix("/api/") in BEFEHLE:
-        return Auftrag(pfad.removeprefix("/api/"))
 
     ziel, bis = daten.get("ziel"), daten.get("bis")
     if ziel is None:

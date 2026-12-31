@@ -1,4 +1,4 @@
-"""Tests zu Klima, Wochenplan und den übrigen Befehlen an das Auto."""
+"""Tests zu Klima, Wochenplan und Klimabefehlen an das Auto."""
 
 import json
 from dataclasses import asdict, replace
@@ -34,9 +34,6 @@ class KlimaAuto(Fahrt):
         self.gesendet.append((an, trotzdem))
         if self.fehler:
             raise self.fehler
-
-    def hupe(self):
-        self.gesendet.append("hupe")
 
     def sende(self, titel, text):
         self.meldungen.append((titel, text))
@@ -190,26 +187,21 @@ def test_keine_befehle_waehrend_der_fahrt_aber_nach_altem_stand():
     lauf = Lauf(AppEinstellungen())
     lauf.s.umfeld = Umfeld(faehrt=True, km_zeit=FRUEH)
     lauf.zeit = 60
-    auftrag = Auftrag("hupe")
+    auftrag = Auftrag("klima", {"an": True})
     lauf.s.bearbeite(auftrag)
     assert "fährt" in auftrag.fehler and lauf.auto.gesendet == []
     lauf.zeit = 3600
-    auftrag = Auftrag("hupe")
+    auftrag = Auftrag("klima", {"an": True})
     lauf.s.bearbeite(auftrag)
-    assert auftrag.fehler is None and lauf.auto.gesendet == ["hupe"]
+    assert auftrag.fehler is None and lauf.auto.gesendet == [(True, False)]
 
 
 def test_befehle_an_psa_car_controller():
     sitzung = Sitzung(http(text='{"fehler": null}'))
     auto = netz.Auto("http://localhost:5000/", FIN, sitzung)
     auto.klima(True)
-    auto.blinke()
-    auto.hupe()
-    auto.verriegele()
-    auto.entriegele()
     assert [(m, u.removeprefix(f"http://localhost:5000/ladestopp/{FIN}/")) for m, u, _ in sitzung.aufrufe] == [
-        ("POST", "klima"), ("POST", "licht"), ("POST", "hupe"), ("POST", "verriegeln"),
-        ("POST", "entriegeln")]
+        ("POST", "klima")]
 
 
 @pytest.mark.parametrize("antwort_, art, text", [
@@ -228,7 +220,7 @@ def test_fehler_von_psa_car_controller(antwort_, art, text):
 @pytest.mark.parametrize("code", [404, 405])
 def test_alte_starten_py_wird_erkannt(code):
     with pytest.raises(netz.NetzFehler, match="starten.py neu"):
-        netz.Auto("http://localhost:5000", FIN, Sitzung(http(code))).hupe()
+        netz.Auto("http://localhost:5000", FIN, Sitzung(http(code))).klima(True)
 
 
 # --- Einstellungen ---------------------------------------------------------
@@ -251,43 +243,5 @@ def test_einstellungen_ueber_http(app):  # noqa: F811
     for falsch in ({"strompreis": -1}, {"strompreis": None}, {"klima_zeiten": ["25:00"] * 7}, {"klima_an": 1}):
         assert app.sende("/api/einstellungen", neu | falsch)[0] == 400
     assert app.sende("/api/klima", {"an": "ja"})[0] == 400
-    assert app.sende("/api/motor-starten")[0] == 404
-
-
-@pytest.mark.parametrize("art, methode", [("verriegeln", "verriegele"), ("entriegeln", "entriegele")])
-def test_schloss_ueber_http_nur_aus_der_app(app, art, methode):  # noqa: F811
-    gesendet = []
-    setattr(app.auto, methode, lambda: gesendet.append(art))
-    assert app.anfrage("POST", f"/api/{art}", {})[0] == 403  # ohne Header der App
-    assert app.anfrage("GET", f"/api/{art}")[0] == 404
-    assert app.anfrage("POST", f"/api/{art}", {}, X_Ladestopp="1", Host="pc.netz.ts.net")[0] == 403
-    assert gesendet == []
-    assert app.sende(f"/api/{art}")[0] == 200 and gesendet == [art]
-
-
-@pytest.mark.parametrize("fehler, abrufe", [(None, [0, 100, 400]), (netz.NetzFehler("keine Verbindung"), [0, 300, 600])])
-def test_nach_dem_schloss_wird_bald_nachgesehen(fehler, abrufe):
-    lauf, gesehen = Lauf(AppEinstellungen()), []
-    status = lauf.auto.status
-    lauf.auto.status = lambda: (gesehen.append(round(lauf.zeit)), status())[1]
-
-    def entriegele():
-        if fehler:
-            raise fehler
-
-    lauf.auto.entriegele = entriegele
-
-    class Ende(BaseException):
-        pass
-
-    def hole(rest):
-        if lauf.zeit > 600:
-            raise Ende
-        if lauf.zeit == 0:
-            lauf.zeit = 55
-            return Auftrag("entriegeln")
-        lauf.zeit += rest
-
-    with pytest.raises(Ende):
-        lauf.s.laufe(monoton=lambda: lauf.zeit, hole=hole)
-    assert gesehen[:3] == abrufe
+    for unbekannt in ("motor-starten", "entriegeln", "verriegeln", "licht", "hupe"):
+        assert app.sende(f"/api/{unbekannt}")[0] == 404
